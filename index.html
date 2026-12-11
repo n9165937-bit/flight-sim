@@ -3508,9 +3508,18 @@ function updateTrails(){const on=!SP.heli&&state==='play'&&!P.crashed&&!P.onGrou
   trails.forEach((t,i)=>{if(on){t.pts.unshift(plane.tips[i].clone().applyQuaternion(P.q).add(P.pos));if(t.pts.length>TRAIL_N)t.pts.pop()}else t.pts.length=0;
     const a=t.l.geometry.attributes.position.array;for(let k=0;k<TRAIL_N;k++){const q=t.pts[Math.min(k,t.pts.length-1)]||P.pos;a[k*3]=q.x;a[k*3+1]=q.y;a[k*3+2]=q.z}
     t.l.geometry.attributes.position.needsUpdate=true;t.l.material.opacity=lerp(t.l.material.opacity,Math.min(.7,str*.6),.15);});}
+// Sit on sloped ground: tilt the drawn plane (and cockpit view) to match the terrain under the gear.
+const TILT={q:new Q(),t:new Q(),o:new V3(),n:new V3(),up:new V3(0,1,0)};
+function updTilt(dt){const x=P.pos.x,z=P.pos.z,gh=groundAt(x,z);
+  const onTerr=P.onGround&&!P.crashed&&gh>.3&&Math.abs(P.pos.y-GEAR-gh)<.6;
+  if(onTerr){const d=Math.max(2.5,Math.min(8,SP.span*.3));TILT.n.set(groundAt(x-d,z)-groundAt(x+d,z),2*d,groundAt(x,z-d)-groundAt(x,z+d)).normalize();TILT.t.setFromUnitVectors(TILT.up,TILT.n)}
+  else TILT.t.identity();
+  TILT.q.slerp(TILT.t,1-Math.exp(-dt*(onTerr?8:3)));
+  // pivot about the ground contact point so the wheels stay on the slope
+  TILT.o.set(0,GEAR,0).applyQuaternion(TILT.q);return TILT.o}
 function updateVisuals(dt){
   if(waterTex){const t=performance.now()*1e-5;waterTex.offset.set(t*.9,t*.55)}
-  plane.g.position.copy(P.pos);plane.g.quaternion.copy(P.q);
+  {const o=updTilt(dt);plane.g.position.copy(P.pos).sub(new V3(0,GEAR,0)).add(o);plane.g.quaternion.copy(TILT.q).multiply(P.q)}
   P.rpm=P.crashed?lerp(P.rpm,0,1-Math.exp(-dt*1.5)):SP.heli?lerp(P.rpm,(P.throttle>.02||!P.onGround)?1:.3,1-Math.exp(-dt*.7)):(SP.jet?P.spool:lerp(P.rpm,P.spool*.8+.2,1-Math.exp(-dt*3)));
   for(const p of plane.props)p.rotation.z+=(P.rpm*.8+.2)*(P.crashed?0:1)*dt*90;
   for(const d of plane.discs)d.material.opacity=P.rpm>.3&&!P.crashed?.16:0;
@@ -3557,8 +3566,8 @@ function updateCamera(dt,t){
     camera.up.copy(_u).lerp(new V3(0,1,0),.6).normalize();
     camera.lookAt(P.pos.clone().addScaledVector(_f,SP.cam*.5).addScaledVector(_u,SP.camUp*.4));
   }else{
-    camera.position.copy(P.pos).addScaledVector(_u,SP.eye[0]).addScaledVector(_f,SP.eye[1]);
-    camera.quaternion.copy(P.q).multiply(new Q().setFromEuler(new THREE.Euler(lookPitch-.14,lookYaw,0,'YXZ')));
+    camera.position.copy(P.pos).addScaledVector(_u,SP.eye[0]).addScaledVector(_f,SP.eye[1]).sub(P.pos).applyQuaternion(TILT.q).add(plane.g.position);
+    camera.quaternion.copy(TILT.q).multiply(P.q).multiply(new Q().setFromEuler(new THREE.Euler(lookPitch-.14,lookYaw,0,'YXZ')));
     camPos.copy(camera.position);
   }
 }
