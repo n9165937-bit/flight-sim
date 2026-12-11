@@ -312,7 +312,7 @@ const SPECS={
   skylark:{name:'Skylark T1',type:'HIGH-WING TRAINER',desc:'Slow, stable and forgiving. The best plane to learn on.',
     mass:1100,S:16.2,maxT:3800,vmax:100,cl0:.25,cla:5.2,flapCL:.45,stall:15,cd0:.028,k:.045,flapCD:.04,gmax:4.4,roll:1.25,pitch:1.0,yaw:.5,resp:4,gear:1.25,vsLim:6.5,vk:28,cruise:56,cam:15,camUp:3.4,eye:[.85,.9],span:11,bars:[25,45,20]},
   bush:{name:'Ridge Runner',type:'BUSH PLANE · STOL',desc:'Fat tundra tires, giant flaps and a big engine on a light frame. Takes off in a few hundred feet and lands on gravel bars, slopes and fields.',
-    bush:true,mass:820,S:16.6,maxT:4700,vmax:72,cl0:.35,cla:5.6,flapCL:.78,stall:11,cd0:.038,k:.05,flapCD:.065,gmax:4.4,roll:1.2,pitch:1.1,yaw:.65,resp:4.2,gear:1.5,vsLim:8.5,vk:22,cruise:46,cam:14,camUp:3.4,eye:[.8,1.0],span:10.7,bars:[15,55,25]},
+    bush:true,mass:820,S:16.6,maxT:4700,vmax:72,cl0:.35,cla:5.6,flapCL:.78,stall:11,cd0:.032,k:.05,flapCD:.045,gmax:4.4,roll:1.2,pitch:1.1,yaw:.65,resp:4.2,gear:1.5,vsLim:8.5,vk:22,cruise:46,cam:14,camUp:3.4,eye:[.8,1.0],span:10.7,bars:[15,55,25]},
   vortex:{name:'Vortex 330',type:'AEROBATIC',desc:'Light, twitchy, and fast-rolling. Loops and rolls for days.',
     mass:750,S:10,maxT:5200,vmax:130,cl0:.05,cla:5.0,flapCL:.15,stall:17,cd0:.024,k:.06,flapCD:.03,gmax:10,cockpitVis:true,roll:3.4,pitch:1.5,yaw:.8,resp:6,gear:1.15,vsLim:6,vk:65,cruise:78,cam:12,camUp:2.8,eye:[.72,.4],span:7.6,bars:[55,100,55]},
   kestrel:{name:'Kestrel Twin',type:'TWIN PISTON',desc:'Heavy and steady with two engines. Lands fast, so plan ahead.',
@@ -2347,7 +2347,7 @@ function ground(dt){
   P.q.setFromEuler(_E);P.w.z=0;P.w.y=0;
   const fx=-Math.sin(_E.y),fz=-Math.cos(_E.y),rx=-fz,rz=fx;
   let v=P.vel.x*fx+P.vel.z*fz,lt=P.vel.x*rx+P.vel.z*rz;
-  const dec=(.02+(P.brake?.5:0))*GR*dt,ldec=.8*GR*dt; // rolling/brake friction + tyre side grip
+  const dec=((SP.bush?.015:.02)+(P.brake?(SP.bush?.16:.5):0))*GR*dt,ldec=.8*GR*dt; // rolling/brake friction + tyre side grip
   v=Math.abs(v)<=dec?0:v-Math.sign(v)*dec;
   if(P.trap){v=Math.max(0,v-30*dt);if(v<.5&&!P.trap.hold){P.trap.hold=1;showMsg('ARRESTED','Throttle back to release the wire','#7dffb0',3000)}if(P.trap.hold){v=0;if(P.throttle<.25)P.trap=null}}
   if(P.cat){if(P.throttle>.85){v+=42*dt;if(!P.cat.go){P.cat.go=1;beep(70,1.2,'sawtooth',.25);showMsg('CATAPULT LAUNCH','','#ffd27a',1500)}}else v=0;if(v>=P.cat.vs)P.cat=null}
