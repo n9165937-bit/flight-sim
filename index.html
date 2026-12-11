@@ -2347,7 +2347,7 @@ function ground(dt){
   P.q.setFromEuler(_E);P.w.z=0;P.w.y=0;
   const fx=-Math.sin(_E.y),fz=-Math.cos(_E.y),rx=-fz,rz=fx;
   let v=P.vel.x*fx+P.vel.z*fz,lt=P.vel.x*rx+P.vel.z*rz;
-  const dec=((SP.bush?.015:.02)+(P.brake?(SP.bush?.16:.5):0))*GR*dt,ldec=.8*GR*dt; // rolling/brake friction + tyre side grip
+  const dec=((SP.bush?.015:.02)+(P.brake?(SP.bush?.2:.5):0))*GR*dt,ldec=.8*GR*dt; // rolling/brake friction + tyre side grip
   v=Math.abs(v)<=dec?0:v-Math.sign(v)*dec;
   if(P.trap){v=Math.max(0,v-30*dt);if(v<.5&&!P.trap.hold){P.trap.hold=1;showMsg('ARRESTED','Throttle back to release the wire','#7dffb0',3000)}if(P.trap.hold){v=0;if(P.throttle<.25)P.trap=null}}
   if(P.cat){if(P.throttle>.85){v+=42*dt;if(!P.cat.go){P.cat.go=1;beep(70,1.2,'sawtooth',.25);showMsg('CATAPULT LAUNCH','','#ffd27a',1500)}}else v=0;if(v>=P.cat.vs)P.cat=null}
