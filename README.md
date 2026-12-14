@@ -111,6 +111,9 @@ Combat: Space guns · M missile · B bomb · F flares · 1 switch missile · 2 s
 ## Ridge Runner bush plane
 A STOL bush plane: fat tundra tires, a big wing with huge flaps and lots of power for its weight. It lifts off in about 150 m (under 500 ft) with flaps, stalls around 21 kt, and can land on fields, gravel bars and steeper slopes that would wreck other planes. Its gear also handles harder landings. Liveries: Cub Yellow, Alaska Bush, Backcountry Green.
 
+## Rubber chicken bomb
+Every plane that carries bombs can load **Rubber Chicken** in either weapons slot. It squawks when you drop it, tumbles on the way down, and explodes in a cloud of feathers (a bit smaller blast than a Mk-82). It's cheap, so you can carry lots.
+
 ## Dev mode
 Type **2711** in the **Dev code** box on the menu and press ENTER. You become invincible (no damage, no crashes, fuel stays full) but you can still shoot others down, and you get unlimited missiles, bombs and flares of every type: press 1/2 to pick any one. Press **DEV OFF** to go back to normal.
 

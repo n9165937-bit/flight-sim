@@ -1570,7 +1570,8 @@ const WPN={
   hellfire:{n:'AGM-114 Hellfire',sh:'HELLFIRE',k:'ag',cost:.5,range:5000,lockT:.8,turn:20,spd:420,dmg:210,blast:9,life:16},
   mk82:{n:'Mk-82 500 lb (unguided)',sh:'MK-82',k:'bomb',cost:2,blast:30,dmg:320},
   gbu12:{n:'GBU-12 Paveway II (laser)',sh:'GBU-12',k:'bomb',guide:'laser',cost:2,blast:30,dmg:320},
-  jdam:{n:'GBU-31 JDAM 2,000 lb (GPS)',sh:'JDAM',k:'bomb',guide:'gps',cost:6,blast:55,dmg:700}};
+  jdam:{n:'GBU-31 JDAM 2,000 lb (GPS)',sh:'JDAM',k:'bomb',guide:'gps',cost:6,blast:55,dmg:700},
+  chicken:{n:'Rubber Chicken (squawks, unguided)',sh:'CHICKEN',k:'bomb',cost:1,blast:24,dmg:280,chicken:true}};
 // what each aircraft may carry: weight capacity (each weapon has a cost), max of each, and the default loadout
 const LOADCFG={
   f14:{cap:14,max:{aim9:2,aim120:4,gbu12:2},def:{aim9:2,aim120:4,gbu12:2}},
@@ -1583,6 +1584,8 @@ const LOADCFG={
   b1:{cap:144,max:{mk82:84,gbu12:24,jdam:24},def:{jdam:24}},
   p40:{cap:2,max:{mk82:1},def:{mk82:1}},
   ah64:{cap:10,max:{hellfire:16,aim9:4},def:{hellfire:8,aim9:2}}};
+// every bomb-carrying aircraft can also take rubber chickens
+for(const k in LOADCFG){const C=LOADCFG[k];if(Object.keys(C.max).some(w=>WPN[w]&&WPN[w].k==='bomb'))C.max.chicken=Math.max(2,Math.min(24,Math.floor(C.cap/1)))}
 function loadCost(L){let c=0;for(const k in L)c+=(WPN[k]?WPN[k].cost:0)*L[k];return c}
 const _ldC={};
 function loadGet(id){if(_ldC[id])return Object.assign({},_ldC[id]);const r=loadGet0(id);_ldC[id]=r;return Object.assign({},r)}
@@ -1619,6 +1622,18 @@ function wpnBuild(id){const G=new THREE.Group(),add=o=>(G.add(o),o),M=(c,m=.35,r
     add(wkFin(.45,.22,.13,.08,.12,.075,.006,kit));add(wkBand(1.05,.06,r+.001,Y));add(wkLathe([[2.38,.085],[2.5,.1],[3.22,.1],[3.27,.08]],kit));const wg=add(wkFin(2.6,.62,.3,.4,.18,.1,.008,dk,4,Math.PI/4));wg.name='wings'}
   else if(id==='jdam'){L=3.88;const r=.2285,b=M(0x6b7158,.25,.65),kit=M(0x8a9095,.4,.5);add(wkLathe([[0,0],[.06,.07],[.4,.17],[.8,r],[2.65,r],[3.05,.17],[3.2,.15]],b));add(wkBand(.5,.08,.205,Y));
     for(const sx of[1,-1]){const st=new THREE.Mesh(new THREE.BoxGeometry(.012,.07,1.45),kit);st.position.set(sx*(r+.03),0,1.85);add(st)}add(wkLathe([[3.15,.16],[3.3,.17],[3.82,.15],[3.88,.1]],kit));add(wkFin(3.3,.5,.26,.32,.16,.16,.01,kit,4,Math.PI/4))}
+  else if(id==='chicken'){L=2.0;const yl=M(0xf5d33a,.05,.35),rd=M(0xe23a2a,.05,.4),og=M(0xf08a1c,.05,.4),ey=M(0x111111,.1,.2);
+    // long floppy rubber body, beak first
+    add(wkLathe([[.38,.08],[.5,.16],[.75,.22],[1.15,.24],[1.5,.2],[1.75,.12],[1.9,.05],[2.0,.01]],yl,14));
+    const nk=add(wkLathe([[.12,.07],[.2,.075],[.38,.09]],yl,12));
+    const hd=add(new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),yl));hd.position.z=.15;hd.scale.set(.9,1,1.15);
+    const bk=add(new THREE.Mesh(new THREE.ConeGeometry(.05,.16,8),og));bk.rotation.x=-Math.PI/2;bk.position.set(0,-.01,.0);
+    const cb=add(new THREE.Mesh(new THREE.BoxGeometry(.025,.12,.2),rd));cb.position.set(0,.14,.15);
+    const wt=add(new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),rd));wt.position.set(0,-.09,.06);
+    for(const sx of[1,-1]){const e=add(new THREE.Mesh(new THREE.SphereGeometry(.022,6,5),ey));e.position.set(sx*.1,.04,.12);
+      const w=add(new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),yl));w.scale.set(.25,.6,1.4);w.position.set(sx*.2,.02,1.05);
+      const lg=add(new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.45,6),og));lg.rotation.x=Math.PI/2;lg.position.set(sx*.07,-.05,2.15);
+      const ft=add(new THREE.Mesh(new THREE.BoxGeometry(.12,.02,.1),og));ft.position.set(sx*.07,-.05,2.4)}}
   // flip so the nose points to +z and centre it
   const W=new THREE.Group();G.rotation.y=Math.PI;G.position.z=L/2;W.add(G);W.userData.L=L;W.userData.inner=G;return W}
 function wpnModel(id){if(!_wk[id])_wk[id]=wpnBuild(id);const m=_wk[id].clone();m.userData.L=_wk[id].userData.L;return m}
@@ -2457,9 +2472,9 @@ function doCrash(reason){if(DEV.on){const g=Math.max(groundAt(P.pos.x,P.pos.z),0
 }
 function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;
   if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1);continue}
-  if(p.fire)p.v.y-=14*dt;else{p.v.multiplyScalar(1-dt*.5);p.m.scale.multiplyScalar(1+dt*.5)}
+  if(p.feather){p.v.multiplyScalar(1-dt*1.6);p.v.y-=2.5*dt;p.v.x+=Math.sin(p.life*5+p.max*9)*6*dt;p.m.rotation.z+=dt*4}else if(p.fire)p.v.y-=14*dt;else{p.v.multiplyScalar(1-dt*.5);p.m.scale.multiplyScalar(1+dt*.5)}
   p.m.position.addScaledVector(p.v,dt);const g=Math.max(groundAt(p.m.position.x,p.m.position.z),0);if(p.m.position.y<g){p.m.position.y=g;p.v.multiplyScalar(.3)}
-  p.m.rotation.x+=dt*3;p.m.rotation.y+=dt*2;p.m.material.opacity=Math.min(1,p.life/p.max*1.5)*(p.fire?1:.7);}}
+  p.m.rotation.x+=dt*3;p.m.rotation.y+=dt*2;p.m.material.opacity=Math.min(1,p.life/p.max*1.5)*(p.fire||p.feather?1:.7);}}
 function clearParts(){parts.forEach(p=>{scene.remove(p.m);p.m.material.dispose()});parts.length=0}
 
 /* ---------------- ring course ---------------- */
@@ -2711,6 +2726,10 @@ const dfMat={tr:new THREE.LineBasicMaterial({color:0xffc04a,transparent:true,opa
 const BMAX=600,trGeo=new THREE.BufferGeometry();trGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(BMAX*6),3));trGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(BMAX*6),3));
 const tracers=new THREE.LineSegments(trGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,fog:false}));tracers.frustumCulled=false;scene.add(tracers);
 const smGeo=new THREE.SphereGeometry(1,6,4),mslGeo=new THREE.CylinderGeometry(.14,.14,3,8);mslGeo.rotateX(Math.PI/2);
+function squawk(pos){const B=sfxBus(pos,'launch',.9);if(!B)return;for(let i=0;i<3;i++){const b={in:B.in,t:B.t+i*.22};sfxTone(b,.18,900-i*60,520,'sawtooth',.5);sfxTone(b,.16,1350-i*80,700,'square',.18)}B.done(.8)}
+function featherBurst(p,n=70){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.75?0xfff6d8:0xf5d33a,transparent:true,opacity:1,depthWrite:false}));
+  m.position.copy(p);m.scale.set(.5+Math.random()*.6,.12,1.4+Math.random());scene.add(m);const life=4+Math.random()*4;
+  parts.push({m,v:new V3((Math.random()-.5)*36,8+Math.random()*26,(Math.random()-.5)*36),life,max:life,feather:true})}}
 function dfBoom(p,sc=1,n=40){sfx('boom',p,sc);for(let i=0;i<n;i++){const fire=i<n*.6;const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:fire?(Math.random()<.5?0xff7a1a:0xffd23a):0x333333,transparent:true,opacity:1,depthWrite:false}));
   m.position.copy(p);m.scale.setScalar((fire?.8+Math.random()*1.8:2+Math.random()*2.5)*sc);scene.add(m);const life=fire?.9+Math.random()*.8:2.5+Math.random()*2;
   parts.push({m,v:new V3((Math.random()-.5)*40*sc,(Math.random()-.3)*30*sc,(Math.random()-.5)*40*sc),life,max:life,fire})}}
@@ -3068,16 +3087,16 @@ function dfBomb(){if(!DF.on||P.crashed)return;if(DF.bmbN<=0){showMsg('NO BOMBS',
   if(!DF.selB||!(DF.ammo[DF.selB]>0))DF.selB=dfNextOf('b',null,true);if(!DF.selB)return;const id=DF.selB,WW=WPN[id];
   if(!DEV.on)DF.ammo[id]--;dfAmmoSync();DF.bmbCD=.35;axes();const m=wpnModel(id);const wg=m.getObjectByName('wings');if(wg)wg.scale.set(.35,.35,1);const p=P.pos.clone().addScaledVector(_u,-1.6);m.position.copy(p);scene.add(m);
   const lk=DF.locked&&DF.locked.gnd&&DF.lock>=1?DF.locked:null;let tgt=null;if(WW.guide==='laser')tgt=lk;else if(WW.guide==='gps'){if(lk)tgt=lk;else{const ip=ccip();if(ip)tgt={pos:ip,vel:new V3(),alive:true,gps:1,name:'GPS point'}}}
-  DF.bombs.push({m,p,v:P.vel.clone().addScaledVector(_u,-3),tgt,life:40,w:WW,age:0});if(!DEV.on)armUse(id);beep(300,.15,'triangle',.08);
+  DF.bombs.push({m,p,v:P.vel.clone().addScaledVector(_u,-3),tgt,life:40,w:WW,age:0});if(!DEV.on)armUse(id);if(WW.chicken)squawk(p);else beep(300,.15,'triangle',.08);
   if(tgt)showMsg(WW.sh+' AWAY',(WW.guide==='laser'?'Laser-guided on ':'GPS-guided on ')+tgt.name,'#ffd27a',1200);else if(WW.guide==='laser')showMsg(WW.sh+' AWAY','No lock — falling unguided','#ffd27a',1000);
   if(!(DF.ammo[id]>0)){const nx=dfNextOf('b',id,true);if(nx)DF.selB=nx}}
 const bombGeo=new THREE.CylinderGeometry(.2,.2,2.2,10);bombGeo.rotateX(Math.PI/2);
 function updateBombs(dt){for(let i=DF.bombs.length-1;i>=0;i--){const b=DF.bombs[i];b.life-=dt;b.v.y-=9.81*dt;
     if(b.tgt&&b.tgt.alive){const g=Math.max(groundAt(b.p.x,b.p.z),0),tf=Math.max(.3,(-b.v.y+Math.sqrt(b.v.y*b.v.y+2*9.81*Math.max(b.p.y-g,0)))/9.81),need=_tmp.set((b.tgt.pos.x+b.tgt.vel.x*tf-b.p.x)/tf-b.v.x,0,(b.tgt.pos.z+b.tgt.vel.z*tf-b.p.z)/tf-b.v.z);
       const L=need.length(),mx=16*dt;if(L>mx)need.multiplyScalar(mx/L);b.v.add(need)}
-    b.v.multiplyScalar(1-.02*dt);b.p.addScaledVector(b.v,dt);b.m.position.copy(b.p);b.m.lookAt(b.p.clone().add(b.v));b.age=(b.age||0)+dt;{const wg=b.m.getObjectByName('wings');if(wg){const k=Math.min(1,.35+b.age*1.6);wg.scale.set(k,k,1)}}
+    b.v.multiplyScalar(1-.02*dt);b.p.addScaledVector(b.v,dt);b.m.position.copy(b.p);b.m.lookAt(b.p.clone().add(b.v));if(b.w&&b.w.chicken)b.m.rotateZ(b.age*9);b.age=(b.age||0)+dt;{const wg=b.m.getObjectByName('wings');if(wg){const k=Math.min(1,.35+b.age*1.6);wg.scale.set(k,k,1)}}
     const g=Math.max(groundAt(b.p.x,b.p.z),0),hitObs=CITY.obsOn&&cityHit(b.p.x,b.p.z,b.p.y-1,b.p.y+1);
-    if(b.p.y<=g+.5||hitObs||b.life<=0){const BW=b.w||WPN.mk82,BL=BW.blast;dfBoom(b.p.setY(Math.max(b.p.y,g+1)),BL/11.5,BL>40?90:60);
+    if(b.p.y<=g+.5||hitObs||b.life<=0){const BW=b.w||WPN.mk82,BL=BW.blast;dfBoom(b.p.setY(Math.max(b.p.y,g+1)),BL/11.5,BL>40?90:60);if(BW.chicken){featherBurst(b.p);squawk(b.p)}
       for(const u of ST.units)if(u.alive){const d=u.pos.distanceTo(b.p);if(d<BL)stHit(u,BW.dmg*(1-d/BL)+20)}
       for(const t of DF.bots)if(t.alive&&t.pos.distanceTo(b.p)<BL*.8){t.hp-=BW.dmg*.6;if(t.hp<=0)dfKill(t,true)}
       if(!P.crashed&&P.pos.distanceTo(b.p)<BL*.9)dfDamage(60,'your own bomb');
