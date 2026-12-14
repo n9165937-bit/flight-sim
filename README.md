@@ -111,6 +111,9 @@ Combat: Space guns · M missile · B bomb · F flares · 1 switch missile · 2 s
 ## Ridge Runner bush plane
 A STOL bush plane: fat tundra tires, a big wing with huge flaps and lots of power for its weight. It lifts off in about 150 m (under 500 ft) with flaps, stalls around 21 kt, and can land on fields, gravel bars and steeper slopes that would wreck other planes. Its gear also handles harder landings. Liveries: Cub Yellow, Alaska Bush, Backcountry Green.
 
+## Enemy fighters
+In Dogfight and Strike, when you fly a fighter the enemy jets are non-US types: **Su-27 Flanker**, **MiG-29 Fulcrum** and **MiG-21 Fishbed**. They're enemy-only, so they don't appear on the aircraft menu. Your wingmen still fly US jets.
+
 ## Rubber chicken bomb
 Every plane that carries bombs can load **Rubber Chicken** in either weapons slot. It squawks when you drop it, tumbles on the way down, and explodes in a cloud of feathers (a bit smaller blast than a Mk-82). It's cheap, so you can carry lots.
 
