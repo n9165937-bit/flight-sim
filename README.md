@@ -108,6 +108,9 @@ Combat: Space guns · M missile · B bomb · F flares · 1 switch missile · 2 s
 - **P-40 Warhawk**: WWII shark-mouth fighter with six .50 cals and one 500 lb bomb; flies Dogfight and Strike.
 - **F-14 Tomcat**: twin-tail Navy fighter with swing wings that sweep back as you speed up; Sidewinders, AMRAAMs and GBU-12s, and it launches and traps on the carriers.
 
+## Lake Hopper floatplane + water physics
+An amphibious floatplane. In Free Flight it starts on the nearest open water. **Gear UP for water, DOWN for runways.** Landing on water with the wheels down flips it, and landing on dry land on the floats skids to a stop (fast = crash). On the water: no brakes, weak side grip (it weathervanes into the wind), hydrodynamic drag that peaks while the floats are plowing, then drops when they climb **on the step** and plane. Spray comes off the floats, the plane bobs on the waves, splashdowns throw a splash, and any crash into water throws a big one. Takeoff from water is about 550 m with flaps 1.
+
 ## Ridge Runner bush plane
 A STOL bush plane: fat tundra tires, a big wing with huge flaps and lots of power for its weight. It lifts off in about 150 m (under 500 ft) with flaps, stalls around 21 kt, and can land on fields, gravel bars and steeper slopes that would wreck other planes. Its gear also handles harder landings. Liveries: Cub Yellow, Alaska Bush, Backcountry Green.
 

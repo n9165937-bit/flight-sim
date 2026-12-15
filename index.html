@@ -311,6 +311,8 @@ const lsGet=k=>{try{return LS?LS.getItem(k):null}catch(e){return null}}, lsSet=(
 const SPECS={
   skylark:{name:'Skylark T1',type:'HIGH-WING TRAINER',desc:'Slow, stable and forgiving. The best plane to learn on.',
     mass:1100,S:16.2,maxT:3800,vmax:100,cl0:.25,cla:5.2,flapCL:.45,stall:15,cd0:.028,k:.045,flapCD:.04,gmax:4.4,roll:1.25,pitch:1.0,yaw:.5,resp:4,gear:1.25,vsLim:6.5,vk:28,cruise:56,cam:15,camUp:3.4,eye:[.85,.9],span:11,bars:[25,45,20]},
+  floatp:{name:'Lake Hopper',type:'FLOATPLANE · AMPHIBIAN',desc:'High-wing utility plane on big amphibious floats. Lands on lakes and the ocean with the gear UP, or on runways with the wheels in the floats DOWN.',
+    float:true,retract:true,mass:1650,S:23,maxT:7200,vmax:68,cl0:.35,cla:5.2,flapCL:.7,stall:14,cd0:.045,k:.05,flapCD:.05,gmax:3.8,roll:1.0,pitch:.95,yaw:.6,resp:3.6,gear:1.85,vsLim:5,vk:30,cruise:50,cam:17,camUp:3.8,eye:[.85,1.0],span:14.6,bars:[20,40,45]},
   bush:{name:'Ridge Runner',type:'BUSH PLANE · STOL',desc:'Fat tundra tires, giant flaps and a big engine on a light frame. Takes off in a few hundred feet and lands on gravel bars, slopes and fields.',
     bush:true,mass:820,S:16.6,maxT:4700,vmax:72,cl0:.35,cla:5.6,flapCL:.78,stall:11,cd0:.032,k:.05,flapCD:.045,gmax:4.4,roll:1.2,pitch:1.1,yaw:.65,resp:4.2,gear:1.5,vsLim:8.5,vk:22,cruise:46,cam:14,camUp:3.4,eye:[.8,1.0],span:10.7,bars:[15,55,25]},
   vortex:{name:'Vortex 330',type:'AEROBATIC',desc:'Light, twitchy, and fast-rolling. Loops and rolls for days.',
@@ -917,6 +919,7 @@ function applyWeather(k,t=TOD){if(!WXS[k])k='clear';if(!TODS[t])t='day';TOD=t;if
 // panel layouts are in canvas pixels on a 1024-wide canvas; H depends on panel aspect
 const CK={
  skylark:{w:1.16,top:-.17,bot:-.62,z:-.78,sill:-.2,roof:.4,frame:'ga',ctl:'yoke',quad:'ga',col:'#2c3036',lay:'six'},
+ floatp:{w:1.16,top:-.17,bot:-.62,z:-.78,sill:-.2,roof:.4,frame:'ga',ctl:'yoke',quad:'ga',col:'#2c3036',lay:'six'},
  bush:{w:1.0,top:-.17,bot:-.62,z:-.78,sill:-.2,roof:.4,frame:'ga',ctl:'yoke',quad:'ga',col:'#2c3036',lay:'six'},
  vortex:{w:.68,top:-.2,bot:-.6,z:-.7,sill:-.16,frame:'bubble',ctl:'stick',quad:'side',col:'#24272b',lay:'aero'},
  kestrel:{w:1.2,top:-.17,bot:-.62,z:-.8,sill:-.2,roof:.38,frame:'ga',ctl:'yoke',quad:'twin',col:'#30343a',lay:'twin'},
@@ -1716,6 +1719,7 @@ const LIV_SPECIAL={
   p40:[['Desert Warhawk',{a:0xc2a77a,b:0xa8915f,under:0x9fb4c4,camo:.1,shark:[.55,2.35]}],['Green-Brown Camo',{a:0x4f5a35,b:0x6b5638,under:0x9a9fa3,camo:.35,shark:[.55,2.35]}],['Silver Bare Metal',{a:0xb8bcc0,b:0xa9adb1,under:null,camo:.1,shark:null,stripe:[[.62,.66,0xf2c230]]}]],
   ac130:[['Spooky Black',{a:0x1f2124,b:0x191b1d,under:null,camo:.05,radome:[1.6,0x111214]}],['Ghost Gray',{a:0x9aa3ab,b:0x8a939b,under:0xb8bec4,camo:.08,finTop:[9.5,0x2a2d31]}]],
   skylark:[['Flight School',{base:'#f4f4f1',acc:['#1f4f8f','#f2c230']}],['Patriot',{base:'#f4f4f1',acc:['#b3202a','#1f3f8f']}]],
+  floatp:[['Lake Red',{base:'#f4f4f1',acc:['#c8202a','#1d1d1f']}],['Coastal Blue',{base:'#f4f4f1',acc:['#1f5fa8','#f2c230']}],['Island Orange',{base:'#ef7a1a',acc:['#f4f4f1','#1d1d1f']}]],
   bush:[['Cub Yellow',{base:'#f2c230',acc:['#1d1d1f','#1d1d1f']}],['Alaska Bush',{base:'#c8202a',acc:['#f4f4f1','#1d1d1f']}],['Backcountry Green',{base:'#4f5a35',acc:['#ef7a1a','#f4f4f1']}]],
   vortex:[['Sunset Aero',{base:'#ef7a1a',acc:['#5b2a86','#f2c230']}],['Checker Racer',{base:'#f4f4f1',acc:['#1d1d1f','#c8202a']}]],
   kestrel:[['Island Hopper',{base:'#f4f4f1',acc:['#1aa6a6','#f2c230']}],['Executive',{base:'#14244a',acc:['#c9a24a','#f4f4f1']}]],
@@ -1859,6 +1863,30 @@ function makePlane0(id,lo,lv){
     box(.03,.03,.7,chrome,-3.6,1.15,-1.6);box(.02,.4,.12,dark,0,1.35,-.4);box(.02,.3,.12,dark,0,-.6,.5);
     nav(5.52,1.39,-.65,[0,.42,4.66],[0,1.92,4.42],[0,-.5,1.0]);
     g.userData.cs={ail:.35,elev:.4,rud:.45};
+  }else if(id==='floatp'){
+    const paint=new THREE.MeshStandardMaterial({map:livery('#f4f4f1',L=>{
+      L.poly([[.12,.27],[.95,.24],[.95,.28],[.12,.31]],'#c8202a');L.poly([[.12,.32],[.95,.29],[.95,.3],[.12,.33]],'#1d1d1f');
+      L.band(0,.05,.18,.31,'#1a2632');L.win(.3,.15,.14,.13);L.win(.45,.15,.12,.12);L.win(.58,.16,.1,.11);
+      L.lines([.12,.22,.34,.5,.62,.76,.88]);L.text('N47LH',.74,.2,40,'#1d1d1f');L.rivets(.1,.95,.38);L.noise(.03)}),metalness:.1,roughness:.5});
+    MAT.w=STD(0xf4f4f1,.12,.45);const red=STD(0xc8202a,.15,.45),fl=STD(0xe9ecee,.25,.4),blk=STD(0x1d1d1f,.2,.5);
+    loft([[-3.7,.5,.48,.48,0,2],[-3.25,.9,.82,.78,.02,2.5],[-2.4,1.05,1.05,.92,.08,3],[-1.6,1.18,1.38,.98,.24,3.2],[-.6,1.2,1.48,1.0,.3,3.5],[.7,1.12,1.38,.95,.3,3.2],[1.9,.85,.95,.75,.3,2.6],[3.2,.52,.58,.52,.33,2.2],[4.6,.28,.38,.3,.38,2],[5.5,.1,.2,.12,.4,2]],paint);
+    glassC([[-1.95,.0,0,0,.9,2],[-1.7,.85,.42,0,.95,2.6],[-1.15,1.1,.45,0,1.0,3],[-.2,1.12,.32,0,1.05,3]],GLASS(),28,4);
+    spinner(-3.7,.26,.45,blk);prop(0,0,-3.78,1.2,3);
+    surface({panels:[{x0:.5,x1:7.3,le0:-1.3,le1:-1.2,c0:1.85,c1:1.6,y0:1.25,y1:1.38}],t:.15,m:.03,frac:.68,
+      surfaces:[{x0:.55,x1:4.2,kind:'flap'},{x0:4.3,x1:7.1,kind:'ail'}]},MAT.w);
+    box(1.05,.06,1.1,MAT.w,0,1.24,-.45);
+    for(const s of[1,-1])strut(v(s*.52,-.3,-.95),v(s*3.6,1.2,-.6),.12,grey);
+    surface({panels:[{x0:.1,x1:2.3,le0:4.2,le1:4.45,c0:1.3,c1:.95,y0:.45,y1:.45}],t:.1,frac:.6,surfaces:[{x0:.12,x1:2.3,kind:'elev'}]},MAT.w);
+    surface({vertical:true,single:true,panels:[{x0:.42,x1:2.0,le0:3.95,le1:4.8,c0:1.6,c1:.85,y0:0,y1:0}],t:.1,frac:.62,surfaces:[{x0:.5,x1:1.95,kind:'rud'}]},MAT.w);
+    // amphibious floats: upturned bows, step, rudders; struts to the fuselage
+    for(const s of[1,-1]){const fx=s*1.3;
+      loft([[-3.3,.06,.06,.06,-1.18,2],[-2.9,.38,.3,.2,-1.28,2.4],[-2.2,.52,.34,.36,-1.38,2.8],[0,.56,.34,.46,-1.4,3],[.45,.54,.32,.36,-1.4,3],[2.0,.44,.28,.26,-1.38,2.6],[3.4,.22,.18,.1,-1.32,2.2],[3.8,.05,.06,.04,-1.3,2]],fl).position.x=fx;
+      box(.05,.12,.25,red,fx,-1.36,3.85);
+      strut(v(fx,-1.1,-1.8),v(s*.5,-.35,-1.7),.08,grey);strut(v(fx,-1.1,.2),v(s*.5,-.35,.4),.08,grey);strut(v(fx,-1.1,-1.8),v(-s*.15,-.4,.4),.05,grey);
+      gearParts.push(wheel(fx,-1.62,-2.0,.23,.15));gearParts.push(wheel(fx,-1.62,1.0,.23,.15))}
+    box(2.6,.06,.08,grey,0,-1.12,-1.8);box(2.6,.06,.08,grey,0,-1.12,.2);
+    nav(7.3,1.38,-.55,[0,.45,5.5],[0,2.2,5.1],[0,-.25,1.0]);
+    g.userData.cs={ail:.4,elev:.45,rud:.5};
   }else if(id==='bush'){
     const paint=new THREE.MeshStandardMaterial({map:livery('#f2c230',L=>{
       L.poly([[.14,.27],[.5,.25],[.56,.3],[.95,.26],[.95,.29],[.56,.33],[.5,.28],[.14,.3]],'#1d1d1f');
@@ -2356,7 +2384,7 @@ function heliGround(dt,water,surf){
 }
 function ground(dt){
   const gh=groundAt(P.pos.x,P.pos.z);let water=gh<.3,surf=Math.max(gh,0),onRoof=false;
-  const bottom=P.pos.y-(P.gearT>=.99?GEAR:GEAR*.55);
+  const bottom=P.pos.y-(P.gearT>=.99||SP.float?GEAR:GEAR*.55);
   if(CITY.obsOn&&!P.crashed){axes();const x=P.pos.x,z=P.pos.z;
     if(cityHit(x,z,bottom,P.pos.y+1)){doCrash(OCEAN.on?'Hit the ship':'Flew into a building');return}
     const hs=SP.span*.45;for(const s of[-1,1]){const tx=x+_r.x*hs*s,ty=P.pos.y+_r.y*hs*s,tz=z+_r.z*hs*s;if(cityHit(tx,tz,ty-.3,ty+.3)){doCrash(SP.heli?'Rotor strike':OCEAN.on?'Wing clipped the ship':'Wing clipped a building');return}}
@@ -2367,8 +2395,15 @@ function ground(dt){
   const vs=P.vel.y;
   _E.setFromQuaternion(P.q,'YXZ');
   const hspd=Math.hypot(P.vel.x,P.vel.z);
-  let crash=null;
-  if(water&&(hspd>6||vs<-2))crash='Ditched in the water';
+  let crash=null;const onWater=water&&!onRoof&&SP.float;
+  if(onWater){ // floats: the water is a runway, as long as the wheels are up
+    if(P.gearT>.5&&hspd>8)crash='Flipped — landed on water with the wheels DOWN';
+    else if(vs<-SP.vsLim)crash='Hard water landing — '+Math.round(-vs*196.85)+' ft/min';
+    else if(Math.abs(_E.z)>.38)crash='Wingtip caught the water';
+    else if(_E.x<-.1)crash='Floats dug in — nosed over'}
+  else if(water&&(hspd>6||vs<-2))crash='Ditched in the water';
+  else if(SP.float&&P.gearT<.99&&hspd>14)crash='Landed on the floats on dry land';
+  else if(SP.float&&P.gearT<.99){}
   else if(P.gearT<.99&&hspd>3)crash='Gear-up landing — scraped in on the belly';
   else if(vs<-(OCEAN.on&&onRoof?Math.max(SP.vsLim,6.5):SP.vsLim))crash='Hard impact — '+Math.round(-vs*196.85)+' ft/min';
   else if(Math.abs(_E.z)>.42)crash='Wingtip strike';
@@ -2386,7 +2421,7 @@ function ground(dt){
     else if(P.airTime>3&&landMsgCooldown<=0){
       const fpm=-vs*196.85, rw=onRunway(P.pos.x,P.pos.z);
       const grade=fpm<150?['BUTTER!','#7dffb0']:fpm<320?['SMOOTH LANDING','#9fe0ff']:fpm<550?['FIRM LANDING','#ffd27a']:['HARD LANDING','#ff9a5a'];
-      showMsg(grade[0],Math.round(fpm)+' ft/min'+(rw?' · '+rw.id+' runway':' · off-airport'),grade[1],3500);landMsgCooldown=4;
+      showMsg(onWater?'SPLASHDOWN · '+grade[0]:grade[0],Math.round(fpm)+' ft/min'+(onWater?' · on the water':rw?' · '+rw.id+' runway':' · off-airport'),grade[1],3500);landMsgCooldown=4;if(onWater)waterSplash(P.pos,18,.6);
     }
     P.airTime=0;
   }
@@ -2403,7 +2438,14 @@ function ground(dt){
   P.q.setFromEuler(_E);P.w.z=0;P.w.y=0;
   const fx=-Math.sin(_E.y),fz=-Math.cos(_E.y),rx=-fz,rz=fx;
   let v=P.vel.x*fx+P.vel.z*fz,lt=P.vel.x*rx+P.vel.z*rz;
-  const dec=((SP.bush?.015:.02)+(P.brake?(SP.bush?.2:.5):0))*GR*dt,ldec=.8*GR*dt; // rolling/brake friction + tyre side grip
+  let dec=((SP.bush?.015:.02)+(P.brake?(SP.bush?.2:.5):0))*GR*dt,ldec=.8*GR*dt; // rolling/brake friction + tyre side grip
+  if(onWater){ // hydrodynamic drag: slow "plowing" hump, then the floats climb onto the step and plane; the wing unloads them near flying speed
+    const st=SP.stall,sp=Math.abs(v),hump=.035+.1*Math.exp(-Math.pow((sp-.45*st)/(.22*st),2)),unload=Math.max(.12,1-Math.pow(sp/(st*1.15),2));
+    dec=(hump*unload+.01)*GR*dt;ldec=.25*GR*dt; // no brakes on water; little side grip, so it weathervanes
+    if(hspd>3&&Math.random()<dt*hspd*1.6)waterSpray(hspd);
+    if(sp>.35*st&&sp<.6*st&&!P.stepMsg){P.stepMsg=1;showMsg('ON THE STEP','Floats planing — hold a little back pressure','#9fe0ff',1800)}}
+  else P.stepMsg=0;
+  if(SP.float&&!onWater&&P.gearT<.99){dec=.45*GR*dt}   // floats sliding on land
   v=Math.abs(v)<=dec?0:v-Math.sign(v)*dec;
   if(P.trap){v=Math.max(0,v-30*dt);if(v<.5&&!P.trap.hold){P.trap.hold=1;showMsg('ARRESTED','Throttle back to release the wire','#7dffb0',3000)}if(P.trap.hold){v=0;if(P.throttle<.25)P.trap=null}}
   if(P.cat){if(P.throttle>.85){v+=42*dt;if(!P.cat.go){P.cat.go=1;beep(70,1.2,'sawtooth',.25);showMsg('CATAPULT LAUNCH','','#ffd27a',1500)}}else v=0;if(v>=P.cat.vs)P.cat=null}
@@ -2499,7 +2541,7 @@ function tkHUD(){const e=$('tkhud');if(!TK.on||!FUEL.on||SP.heli||P.crashed){e.c
 
 /* ---------------- crash fx ---------------- */
 const parts=[];const pg=new THREE.BoxGeometry(1,1,1);
-function doCrash(reason){if(DEV.on){const g=Math.max(groundAt(P.pos.x,P.pos.z),0);P.pos.y=Math.max(P.pos.y,g)+30;P.vel.y=Math.abs(P.vel.y)*.4+6;if(!DEV.msgT||performance.now()-DEV.msgT>2000){DEV.msgT=performance.now();showMsg('DEV: NO CRASH',reason,'#ffcf3a',1200)}return}gsOff();
+function doCrash(reason){if(!DEV.on&&groundAt(P.pos.x,P.pos.z)<.3&&P.pos.y<GEAR+6)waterSplash(P.pos,90,1.4);if(DEV.on){const g=Math.max(groundAt(P.pos.x,P.pos.z),0);P.pos.y=Math.max(P.pos.y,g)+30;P.vel.y=Math.abs(P.vel.y)*.4+6;if(!DEV.msgT||performance.now()-DEV.msgT>2000){DEV.msgT=performance.now();showMsg('DEV: NO CRASH',reason,'#ffcf3a',1200)}return}gsOff();
   P.crashed=true;P.vel.set(0,0,0);P.w.set(0,0,0);P.throttle=0;P.spool=0;
   const gh=Math.max(groundAt(P.pos.x,P.pos.z),0);P.pos.y=gh+.6;
   _E.setFromQuaternion(P.q,'YXZ');_E.x=-.35;_E.z=.6;P.q.setFromEuler(_E);
@@ -2767,6 +2809,12 @@ const dfMat={tr:new THREE.LineBasicMaterial({color:0xffc04a,transparent:true,opa
 const BMAX=600,trGeo=new THREE.BufferGeometry();trGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(BMAX*6),3));trGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(BMAX*6),3));
 const tracers=new THREE.LineSegments(trGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,fog:false}));tracers.frustumCulled=false;scene.add(tracers);
 const smGeo=new THREE.SphereGeometry(1,6,4),mslGeo=new THREE.CylinderGeometry(.14,.14,3,8);mslGeo.rotateX(Math.PI/2);
+function waterSpray(hspd){axes();for(const s of[1,-1]){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xeef6fb,transparent:true,opacity:.9,depthWrite:false}));
+  m.position.copy(P.pos).addScaledVector(_r,s*1.3).add(new V3(0,-GEAR+.2,0)).addScaledVector(_f,-.5);const k=.4+Math.random()*.5;m.scale.set(k,k,k);scene.add(m);const life=.6+Math.random()*.6;
+  parts.push({m,v:new V3().addScaledVector(_r,s*(2+Math.random()*3)).addScaledVector(_f,-hspd*.25).add(new V3(0,3+Math.random()*hspd*.12,0)),life,max:life,fire:true})}}
+function waterSplash(p,n=60,sc=1){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xf2f8fc,transparent:true,opacity:.95,depthWrite:false}));
+  m.position.set(p.x,.3,p.z);const k=(1+Math.random()*2)*sc;m.scale.set(k,k,k);scene.add(m);const life=1+Math.random()*1.4;
+  parts.push({m,v:new V3((Math.random()-.5)*16*sc,(8+Math.random()*22)*sc,(Math.random()-.5)*16*sc),life,max:life,fire:true})}}
 function squawk(pos){const B=sfxBus(pos,'launch',.9);if(!B)return;for(let i=0;i<3;i++){const b={in:B.in,t:B.t+i*.22};sfxTone(b,.18,900-i*60,520,'sawtooth',.5);sfxTone(b,.16,1350-i*80,700,'square',.18)}B.done(.8)}
 function featherBurst(p,n=70){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.75?0xfff6d8:0xf5d33a,transparent:true,opacity:1,depthWrite:false}));
   m.position.copy(p);m.scale.set(.5+Math.random()*.6,.12,1.4+Math.random());scene.add(m);const life=4+Math.random()*4;
@@ -3155,7 +3203,7 @@ function startMode(m){
   papi.visible=false;$('result').classList.add('hidden');$('ilsw').classList.add('hidden');LAND.done=true;
   const wk=$('selWind').value;
   if(m==='runway'){const a=aptPick(false);WIND.prefer=Math.random()*360;const e=endPick(a);setWind(wk,e.hdg);WIND.prefer=null;
-    placeOnRunway(a,e.s);P.throttle=0;P.spool=0;P.onGround=true;P.rpm=.2;if(SP.jet)P.flaps=P.flapT=1;}
+    placeOnRunway(a,e.s);P.throttle=0;P.spool=0;P.onGround=true;P.rpm=.2;if(SP.jet)P.flaps=P.flapT=1;if(SP.float)floatWaterStart(a);}
   else if(m==='landing'){startLanding(false);$('ilsw').classList.remove('hidden');}
   else if(m==='missions'){setWind(wk);misStart();}
   else if(m==='dogfight'){setWind(wk);dfStart(false);}
@@ -3180,6 +3228,14 @@ function startMode(m){
 }
 function flapsDown(){if(SP.heli)return;if(state!=='play'||P.crashed||P.flaps>=3)return;P.flaps++;beep(300,.08,'square',.06)}
 function flapsUp(){if(SP.heli)return;if(state!=='play'||P.crashed||P.flaps<=0)return;P.flaps--;beep(260,.08,'square',.06)}
+// Floatplane runway start: put it on the nearest open water (gear up) if there's any close to the airport
+function floatWaterStart(a){const cx=P.pos.x,cz=P.pos.z;let best=null;
+  for(let r=300;r<=7000&&!best;r+=250)for(let k=0;k<32;k++){const t=k/32*Math.PI*2,x=cx+Math.cos(t)*r,z=cz+Math.sin(t)*r;if(Math.abs(x)>9000||Math.abs(z)>9000)continue;
+    let ok=true;for(const[dx,dz]of[[0,0],[120,0],[-120,0],[0,120],[0,-120],[240,0],[-240,0],[0,240],[0,-240]])if(groundAt(x+dx,z+dz)>=.3){ok=false;break}
+    if(ok){best=[x,z];break}}
+  if(!best)return;let h=0,bl=0;for(let k=0;k<16;k++){const t=k/16*Math.PI*2;let L=0;while(L<1500&&groundAt(best[0]+Math.sin(t)*-L,best[1]+Math.cos(t)*-L)<.3)L+=50;if(L>bl){bl=L;h=t}}
+  P.pos.set(best[0],GEAR,best[1]);_E.set(0,h,0,'YXZ');P.q.setFromEuler(_E);P.vel.set(0,0,0);P.gear=0;P.gearT=0;P.onGround=true;
+  showMsg('ON THE WATER','Gear UP for water · DOWN for runways · flaps 1–2 for takeoff','#9fe0ff',4000)}
 function toggleGear(){if(state!=='play'||P.crashed)return;
   if(!SP.retract){showMsg('FIXED GEAR',SP.name+' has fixed landing gear','#cfe6f7',1500);return}
   if(P.onGround){showMsg('WEIGHT ON WHEELS','Gear can only retract in the air','#ffd27a',1500);return}
@@ -3573,10 +3629,15 @@ const TILT={q:new Q(),t:new Q(),o:new V3(),n:new V3(),up:new V3(0,1,0)};
 function updTilt(dt){const x=P.pos.x,z=P.pos.z,gh=groundAt(x,z);
   const onTerr=P.onGround&&!P.crashed&&gh>.3&&Math.abs(P.pos.y-GEAR-gh)<.6;
   if(onTerr){const d=Math.max(2.5,Math.min(8,SP.span*.3));TILT.n.set(groundAt(x-d,z)-groundAt(x+d,z),2*d,groundAt(x,z-d)-groundAt(x,z+d)).normalize();TILT.t.setFromUnitVectors(TILT.up,TILT.n)}
+  else if(P.onGround&&!P.crashed&&gh<.3&&SP.float){const t=performance.now()/1000,hv=Math.hypot(P.vel.x,P.vel.z),a=Math.max(.25,1-hv/(SP.stall*.7));
+    _tE.set(Math.sin(t*1.25)*.035*a,0,Math.sin(t*1.7+1)*.045*a,'YXZ');TILT.t.setFromEuler(_tE)}
   else TILT.t.identity();
   TILT.q.slerp(TILT.t,1-Math.exp(-dt*(onTerr?8:3)));
   // pivot about the ground contact point so the wheels stay on the slope
-  TILT.o.set(0,GEAR,0).applyQuaternion(TILT.q);return TILT.o}
+  TILT.o.set(0,GEAR,0).applyQuaternion(TILT.q);
+  if(P.onGround&&gh<.3&&SP.float)TILT.o.y+=Math.sin(performance.now()/900)*.12*Math.max(.2,1-Math.hypot(P.vel.x,P.vel.z)/(SP.stall*.7));
+  return TILT.o}
+const _tE=new THREE.Euler();
 function updateVisuals(dt){
   if(waterTex){const t=performance.now()*1e-5;waterTex.offset.set(t*.9,t*.55)}
   {const o=updTilt(dt);plane.g.position.copy(P.pos).sub(new V3(0,GEAR,0)).add(o);plane.g.quaternion.copy(TILT.q).multiply(P.q)}
