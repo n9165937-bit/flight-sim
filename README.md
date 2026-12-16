@@ -109,14 +109,27 @@ Combat: Space guns · M missile · B bomb · F flares · 1 switch missile · 2 s
 - **F-14 Tomcat**: twin-tail Navy fighter with swing wings that sweep back as you speed up; Sidewinders, AMRAAMs and GBU-12s, and it launches and traps on the carriers.
 
 ## Firefighting
-Pick **Firefighting** on the mode menu. A wildfire breaks out 2–4 km away (arrow + distance in the mission box). It grows, spreads downwind and throws up smoke columns; the air is bumpy low over it. **Hold B** (or the **DROP** button on touch) to release your load; fly low and slow and lead the target, because the drop keeps your forward speed and drifts with the wind. Put every flame out to score (faster and fewer acres burned = more points); if it grows too big it escapes.
+Pick **Firefighting** on the mode menu. A wildfire breaks out 2–4 km away (arrow + distance in the mission box; the arrow points at the hottest part of the fire). **Hold B** (or the **DROP** button on touch) to release your load.
 
-How you reload depends on the aircraft:
-- **Floatplane:** scoop: gear UP, skim a lake at speed until the tank is full (about 11 s).
+**Fire behaviour**
+- **Fuel** comes from the ground under it: **grass** spreads fastest but burns out quickly; **forest** spreads slower but burns hotter, taller and longer (darker smoke); brush, scrub and buildings sit in between. Water, sand, rock, snow and cliffs don't burn, so lakes and bare ground are natural firebreaks.
+- **Wind** drives it: the head of the fire runs downwind, the back barely creeps. In strong wind, hot fire throws **embers** that start spot fires well ahead.
+- **Slopes:** fire races uphill and slows going downhill.
+- **Burnout:** each patch burns through its fuel and dies down, leaving a scorch mark. A fire can burn itself out against a lake or bare ground.
+- **Heat** makes an updraft and turbulence low over the hot part.
+
+**Drops**
+- Best from **30–60 m and slow**; the HUD shows your coverage while dropping. High drops mist away; fast drops spread thin.
+- The load keeps your forward speed and drifts with the wind, so lead the target.
+- **Water** cools and soaks the fire, then dries out (faster on a hot fire). It leaves a dark wet patch that briefly slows spread. White steam means you're hitting it.
+- **Retardant** (red) is less of a knockdown but soaks the ground for minutes. A red line laid **downwind of the fire** stops it spreading through: lay a line, then knock down what's left.
+
+**Reloading** depends on the aircraft:
+- **Floatplane:** scoop: gear UP, skim a lake at speed (about 11 s).
 - **Helicopters:** bucket: hover within ~12 m of the water.
-- **Everything else:** land on any runway and stop to reload retardant (red drops).
+- **Everything else:** land on any runway and stop to reload retardant.
 
-The load is real weight, so you'll feel it lighten when you drop.
+Put out every flame to score (faster and fewer acres = more points). If it gets too big it escapes. The load is real weight.
 
 ## Cargo Runs
 Pick **Cargo Runs** on the mode menu with any plane (helicopters get Heli Missions). You get a load, a destination and a pay rate; land there, stop, and hold for 4 s to unload, then the next leg starts from where you are. The cargo adds real weight (12–30% of the plane's mass), so takeoffs get longer.

@@ -711,6 +711,7 @@ airports.forEach((a,ai)=>{
   const cone=new THREE.Mesh(new THREE.ConeGeometry(.9,4,8,1,true),lambert(0xff6a1a,{side:THREE.DoubleSide}));cone.rotation.z=Math.PI/2;cone.position.x=-2;sock.add(cone);a.sock=sock;
 });
 
+const TREEH=new Map(); // trees per 60 m square, used as wildfire fuel
 {const geo=new THREE.ConeGeometry(4,13,6);geo.translate(0,6.5,0);
  const TN=MAP==='alpine'?9000:5200;const tr=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial({flatShading:true}),TN);
  const dm=new THREE.Object3D(),c=new THREE.Color();let n=0,tries=0;
@@ -722,7 +723,7 @@ airports.forEach((a,ai)=>{
   else if(MAP==='canyon'){const sl=slopeAt(x,z);if(nearAirport(x,z,120)||sl>.18)continue;const rip=h>2&&h<26;if(!rip&&!(h>470&&rng()<.3))continue;}
   else{if(h<8||h>430||slopeAt(x,z)>.5||nearAirport(x,z,120))continue;
   if(fbm(x*.0015+3,z*.0015-7,3)<-.05&&rng()<.85)continue;}
-  const s=(MAP==='desert'?(Math.hypot(x-DES.oasis[0],z-DES.oasis[1])<450?1.1:.35):MAP==='canyon'?(h<30?.75:.5):MAP==='alpine'?1.25:1)*(.7+rng()*.9);dm.position.set(x,h-.5,z);dm.scale.set(s,s*(.8+rng()*.5),s);dm.rotation.y=rng()*6;dm.updateMatrix();tr.setMatrixAt(n,dm.matrix);
+  const s=(MAP==='desert'?(Math.hypot(x-DES.oasis[0],z-DES.oasis[1])<450?1.1:.35):MAP==='canyon'?(h<30?.75:.5):MAP==='alpine'?1.25:1)*(.7+rng()*.9);{const k=Math.floor(x/60)+','+Math.floor(z/60);TREEH.set(k,(TREEH.get(k)||0)+1)}dm.position.set(x,h-.5,z);dm.scale.set(s,s*(.8+rng()*.5),s);dm.rotation.y=rng()*6;dm.updateMatrix();tr.setMatrixAt(n,dm.matrix);
   c.setHSL(.28+rng()*.08,.45+rng()*.2,.2+rng()*.1);if(MAP==='alpine'){c.setHSL(.33+rng()*.05,.4+rng()*.15,.13+rng()*.07);if(h>820)c.lerp(new THREE.Color(1,1,1),smooth(820,1000,h)*.55)}tr.setColorAt(n,c);n++;}
  tr.count=n;tr.frustumCulled=false;scene.add(tr);}
 
@@ -2844,74 +2845,123 @@ function updateCargo(dt){if(!CG.on||P.crashed||!CG.dest)return;axes();const d=CG
   if((CG.hudT=(CG.hudT||0)+dt)<.12)return;CG.hudT=0;
   $('mission').innerHTML=`<div class="mt">CARGO RUN ${CG.leg} · ${CG.what.toUpperCase()} · $${CG.pay}</div><div class="mo">To ${cgName(d)} — ${CG.kind}</div><div class="mr"><span class="ma" style="transform:rotate(${rel}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · ${Math.round(el*3.281)} ft elev${d.len?' · '+Math.round(d.len*3.281)+' ft long':''} · load ${Math.round((P.payload||0)*2.205)} lb · $${CG.score}</div>${info?`<div class="mi">${info}</div>`:''}`}
 
-/* ---------------- firefighting: scoop/refill, drop water on spreading wildfires ---------------- */
-// One instanced mesh each for flames, smoke and scorch keeps this to 3 draw calls however big the fire gets.
-const FIRE={on:false,cells:[],drops:[],n:0,score:0,t0:0,load:0,cap:0,kind:'water',hold:0,cx:0,cz:0,hudT:0,refT:0,dropping:false,msgT:0};
-const FMAX=90,FSMK=3;let fFlame=null,fSmoke=null,fScorch=null;const _fo=new THREE.Object3D();
+/* ---------------- firefighting: fuel-, wind- and slope-driven wildfire; scoop/refill, drop water or retardant ---------------- */
+// Each burning patch (~25 m) has fuel from the ground under it: grass burns fast and out quickly, forest spreads slower but burns hotter and longer,
+// rock/snow/water/sand don't burn. Fire runs downwind and uphill, throws embers ahead in strong wind, and dies when its fuel is gone.
+// Water cools and wets; it evaporates (faster on hot fire). Retardant soaks the ground and blocks the fire from spreading into it for minutes.
+// Drops work best from low and slow: high drops mist away, fast drops spread thin. 4 instanced meshes keep it to 4 draw calls.
+const FIRE={on:false,cells:[],drops:[],pat:[],n:0,score:0,t0:0,load:0,cap:0,kind:'water',cx:0,cz:0,hudT:0,refT:0,dropping:false,msgT:0,lift:0};
+const FMAX=110,FSMK=3,FPAT=60;let fFlame=null,fSmoke=null,fScorch=null,fPat=null;const _fo=new THREE.Object3D(),_fc=new THREE.Color();
 function fireMeshes(){if(fFlame)return;
-  fFlame=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7,1,true),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),FMAX*2);
-  fSmoke=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0x3a3632,transparent:true,opacity:.5,depthWrite:false}),FMAX*FSMK);
+  fFlame=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.88,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),FMAX*2);
+  fSmoke=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}),FMAX*FSMK);
   fScorch=new THREE.InstancedMesh(new THREE.CircleGeometry(1,14),new THREE.MeshLambertMaterial({color:0x1d1a17}),FMAX);
-  for(const m of[fFlame,fSmoke,fScorch]){m.frustumCulled=false;m.count=0;scene.add(m)}}
+  fPat=new THREE.InstancedMesh(new THREE.CircleGeometry(1,16),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false}),FPAT);
+  // colour buffers must be created while count is still full size (three.js sizes them from count)
+  for(let i=0;i<FMAX*2;i++)fFlame.setColorAt(i,_fc.set(0xff7a1a));for(let i=0;i<FMAX*FSMK;i++)fSmoke.setColorAt(i,_fc.set(0x3a3632));for(let i=0;i<FPAT;i++)fPat.setColorAt(i,_fc.set(0xc8402a));
+  for(const m of[fFlame,fSmoke,fScorch,fPat]){m.frustumCulled=false;m.count=0;scene.add(m)}fFlame.renderOrder=3;fSmoke.renderOrder=2}
+// fuel: load (how much there is to burn), rate (how readily it spreads), heat (flame size)
+function fuelAt(x,z){const h=groundAt(x,z);if(h<.6)return null;const sl=slopeAt(x,z);
+  if(MAP==='alpine'&&h>950)return null;if(sl>.75)return null;
+  if(MAP==='city'&&cityHit(x,z,h,h+30))return{name:'buildings',load:1.4,rate:.45,heat:1.1};
+  const t=TREEH.get(Math.floor(x/60)+','+Math.floor(z/60))||0;
+  if(t>=2)return{name:'forest',load:1.6,rate:.75,heat:1.35};
+  if(MAP==='desert')return t?{name:'brush',load:.7,rate:.9,heat:.9}:(Math.random()<.5?null:{name:'sparse brush',load:.35,rate:.6,heat:.6});
+  if(MAP==='canyon'&&h>60&&!t)return{name:'scrub',load:.5,rate:.8,heat:.75};
+  return t?{name:'brush',load:1.0,rate:1.1,heat:1.0}:{name:'grass',load:.7,rate:1.5,heat:.75}}
 function fireCap(){return Math.round(SP.heli?SP.mass*.35:SP.float?SP.mass*.5:SP.mass>40000?SP.mass*.22:SP.jet?SP.mass*.25:SP.mass*.4)}
 function fireRefillKind(){return SP.heli?'bucket':SP.float?'scoop':'base'}
-function fireClear(){FIRE.on=false;FIRE.cells=[];FIRE.drops=[];if(fFlame){fFlame.count=fSmoke.count=fScorch.count=0}P.payload=0;touch.drop=false;$('tdrop')&&$('tdrop').classList.add('hidden');$('mission').classList.add('hidden')}
+function fireClear(){FIRE.on=false;FIRE.cells=[];FIRE.drops=[];FIRE.pat=[];if(fFlame){fFlame.count=fSmoke.count=fScorch.count=fPat.count=0}P.payload=0;touch.drop=false;$('tdrop')&&$('tdrop').classList.add('hidden');$('mission').classList.add('hidden')}
 function fireSpot(){for(let k=0;k<3000;k++){const a=Math.random()*Math.PI*2,d=1800+Math.random()*2200,x=P.pos.x+Math.cos(a)*d,z=P.pos.z+Math.sin(a)*d;
     if(Math.abs(x)>4300||Math.abs(z)>4300)continue;const g=groundAt(x,z);if(g<4||nearAirport(x,z,250))continue;if(CITY.obsOn&&cityHit(x,z,g,g+40))continue;
-    let ok=true;for(let i=0;i<6;i++){const q=i/6*Math.PI*2;if(groundAt(x+Math.cos(q)*120,z+Math.sin(q)*120)<4)ok=false}if(ok)return[x,z]}
+    const f=fuelAt(x,z);if(!f||f.name==='sparse brush')continue;let ok=0;for(let i=0;i<8;i++){const q=i/8*Math.PI*2;if(fuelAt(x+Math.cos(q)*90,z+Math.sin(q)*90))ok++}if(ok>=6)return[x,z]}
   return[P.pos.x+2500,P.pos.z]}
 function fireStart(){fireClear();fireMeshes();FIRE.on=true;FIRE.n=0;FIRE.score=0;$('mission').classList.remove('hidden');$('tdrop').classList.toggle('hidden',!isTouch);
   FIRE.cap=fireCap();FIRE.kind=fireRefillKind();
   if(FIRE.kind==='scoop'){const w=waterBases();if(w.length){const b=w[Math.floor(Math.random()*w.length)];floatPlace(b.x,b.z)}}
   FIRE.load=FIRE.cap;P.payload=FIRE.load;fireNext()}
-function fireNext(){FIRE.cells=[];FIRE.drops=[];FIRE.n++;FIRE.t0=performance.now();const[x,z]=fireSpot();FIRE.cx=x;FIRE.cz=z;FIRE.burnt=0;
-  const n=6+Math.min(10,FIRE.n*2);for(let i=0;i<n*3&&FIRE.cells.length<n;i++){const a=Math.random()*Math.PI*2,d=Math.random()*(60+n*8);fireIgnite(x+Math.cos(a)*d,z+Math.sin(a)*d,.5+Math.random()*.3)}
-  showMsg('WILDFIRE '+FIRE.n,'Fire reported '+(Math.hypot(x-P.pos.x,z-P.pos.z)/1000).toFixed(1)+' km away — '+(FIRE.kind==='scoop'?'scoop water from a lake (gear UP, skim at speed)':FIRE.kind==='bucket'?'dip your bucket in water (hover low)':'reload retardant at any runway'),'#ff9a5a',5500)}
-function fireIgnite(x,z,I){if(FIRE.cells.length>=FMAX)return;const g=groundAt(x,z);if(g<.5)return;
-  for(const c of FIRE.cells)if(Math.hypot(c.x-x,c.z-z)<22)return;FIRE.cells.push({x,z,y:g,I,out:false,r:12+Math.random()*8,ph:Math.random()*9})}
-function fireDropTick(dt){const want=(keys.KeyB||touch.drop||keys.Space&&false)&&FIRE.load>0&&!P.onGround;FIRE.dropping=want;if(!want)return;
+function fireNext(){FIRE.cells=[];FIRE.drops=[];FIRE.pat=[];FIRE.n++;FIRE.t0=performance.now();FIRE.lost=0;const[x,z]=fireSpot();FIRE.cx=x;FIRE.cz=z;
+  const n=5+Math.min(10,FIRE.n*2);for(let i=0;i<n*4&&FIRE.cells.length<n;i++){const a=Math.random()*Math.PI*2,d=Math.random()*(50+n*7);fireIgnite(x+Math.cos(a)*d,z+Math.sin(a)*d,.45+Math.random()*.35)}
+  const f=fuelAt(x,z);showMsg('WILDFIRE '+FIRE.n,(f?f.name[0].toUpperCase()+f.name.slice(1)+' fire':'Fire')+' '+(Math.hypot(x-P.pos.x,z-P.pos.z)/1000).toFixed(1)+' km away · wind '+WIND.kt+' kt — '+(FIRE.kind==='scoop'?'scoop water from a lake (gear UP, skim at speed)':FIRE.kind==='bucket'?'dip your bucket in water (hover low)':'reload retardant at any runway'),'#ff9a5a',6000)}
+function patAt(x,z){let w=0;for(const q of FIRE.pat){const d=Math.hypot(q.x-x,q.z-z);if(d<q.r)w=Math.max(w,q.amt*(1-d/q.r*.5)*(q.ret?1:.6))}return w}
+function fireIgnite(x,z,I){if(FIRE.cells.length>=FMAX)return false;const f=fuelAt(x,z);if(!f)return false;
+  for(const c of FIRE.cells)if(Math.hypot(c.x-x,c.z-z)<20)return false;
+  const block=patAt(x,z);if(block>0&&Math.random()<Math.min(.97,block*1.3))return false;
+  FIRE.cells.push({x,z,y:groundAt(x,z),I,fuel:f.load,f,out:false,wet:0,r:11+Math.random()*7,ph:Math.random()*9});return true}
+function fireDropTick(dt){const want=(keys.KeyB||touch.drop)&&FIRE.load>0&&!P.onGround;FIRE.dropping=want;if(!want)return;
   const rate=FIRE.cap/3.2,m=Math.min(FIRE.load,rate*dt);FIRE.load-=m;P.payload=FIRE.load;axes();
-  FIRE.acc=(FIRE.acc||0)+dt;if(FIRE.acc>.06){FIRE.acc=0;const p=P.pos.clone().addScaledVector(_u,-1.6);FIRE.drops.push({p,v:P.vel.clone().multiplyScalar(.85).add(new V3(0,-2,0)),m:rate*.06,sp:3});
+  FIRE.acc=(FIRE.acc||0)+dt;if(FIRE.acc>.06){FIRE.acc=0;const agl=P.pos.y-Math.max(groundAt(P.pos.x,P.pos.z),0),spd=P.vel.length();
+    // coverage level: 30–60 m and slow is ideal; higher mists away, faster spreads thin
+    const eff=Math.max(.2,Math.min(1,1-(agl-60)/180))*Math.max(.35,Math.min(1,1-(spd-40)/70));
+    const p=P.pos.clone().addScaledVector(_u,-1.6);FIRE.drops.push({p,v:P.vel.clone().multiplyScalar(.85).add(new V3(0,-2,0)),m:rate*.06*eff,sp:3+spd*.08});
     if(parts.length<300){const col=FIRE.kind==='base'?0xd8402a:0xe8f4fb;for(let i=0;i<3;i++){const mm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.8,depthWrite:false}));mm.position.copy(p);const k=1+Math.random()*1.5;mm.scale.set(k,k,k);scene.add(mm);
-      parts.push({m:mm,v:P.vel.clone().multiplyScalar(.8).add(new V3((Math.random()-.5)*5,-2-Math.random()*3,(Math.random()-.5)*5)),life:2.2,max:2.2,fire:true})}}}
+      parts.push({m:mm,v:P.vel.clone().multiplyScalar(.8).add(new V3((Math.random()-.5)*5,-2-Math.random()*3,(Math.random()-.5)*5)),life:2.2,max:2.2,fire:true})}}
+    FIRE.eff=eff}
   if(!FIRE.msgT||performance.now()-FIRE.msgT>4000){FIRE.msgT=performance.now();beep(180,.25,'sawtooth',.05)}}
 function fireRefill(dt){if(FIRE.load>=FIRE.cap)return'';const hv=Math.hypot(P.vel.x,P.vel.z),onW=groundAt(P.pos.x,P.pos.z)<.3;
   if(FIRE.kind==='scoop'&&P.onGround&&onW&&P.gearT<.5&&hv>SP.stall*.5){FIRE.load=Math.min(FIRE.cap,FIRE.load+FIRE.cap/11*dt);P.payload=FIRE.load;if(Math.random()<dt*25)waterSpray(hv*1.4);return'SCOOPING… '+Math.round(FIRE.load/FIRE.cap*100)+'%'}
-  if(FIRE.kind==='bucket'&&onW&&P.pos.y-0<12&&hv<12){FIRE.load=Math.min(FIRE.cap,FIRE.load+FIRE.cap/3.5*dt);P.payload=FIRE.load;return'FILLING BUCKET… '+Math.round(FIRE.load/FIRE.cap*100)+'%'}
+  if(FIRE.kind==='bucket'&&onW&&P.pos.y<12&&hv<12){FIRE.load=Math.min(FIRE.cap,FIRE.load+FIRE.cap/3.5*dt);P.payload=FIRE.load;return'FILLING BUCKET… '+Math.round(FIRE.load/FIRE.cap*100)+'%'}
   const rw=onRunway(P.pos.x,P.pos.z);if(P.onGround&&rw&&hv<2){FIRE.refT+=dt;if(FIRE.refT>2.5){FIRE.load=FIRE.cap;P.payload=FIRE.load;FIRE.refT=0;showMsg('RELOADED',FIRE.kind==='base'?'Retardant tanks full':'Tanks full','#9fe0ff',2000)}return'Reloading… '+Math.max(0,2.5-FIRE.refT).toFixed(1)+' s'}
   FIRE.refT=0;return''}
+function fireSim(dt){const W=WIND.base,wk=W.length(),wd=wk>.3?Math.atan2(W.x,W.z):0;
+  // drops: fall, drift with the wind, spread, then land on cells and soak the ground
+  for(let i=FIRE.drops.length-1;i>=0;i--){const d=FIRE.drops[i];d.v.y-=9.81*dt;d.v.multiplyScalar(1-.6*dt);d.v.x+=W.x*dt*.4;d.v.z+=W.z*dt*.4;d.p.addScaledVector(d.v,dt);d.sp+=dt*9;
+    const g=Math.max(groundAt(d.p.x,d.p.z),0);if(d.p.y>g+.5)continue;FIRE.drops.splice(i,1);const R=9+d.sp,ret=FIRE.kind==='base';
+    for(const c of FIRE.cells){if(c.out)continue;const dd=Math.hypot(c.x-d.p.x,c.z-d.p.z);if(dd>R+c.r*.5)continue;const k=1-dd/(R+c.r);
+      c.I-=d.m*k/(c.f.load*(ret?85:110));c.wet+=d.m*k*(ret?.6:1)/40}
+    let mp=null;for(const q of FIRE.pat)if(q.ret===ret&&Math.hypot(q.x-d.p.x,q.z-d.p.z)<14){mp=q;break}
+    if(mp){mp.amt=Math.min(1.5,mp.amt+d.m/60);mp.r=Math.min(30,mp.r+.4)}else if(FIRE.pat.length<FPAT)FIRE.pat.push({x:d.p.x,z:d.p.z,y:g,r:R*.9,amt:Math.min(1,d.m/60),ret})}
+  // retardant lasts minutes; water dries in well under a minute
+  for(let i=FIRE.pat.length-1;i>=0;i--){const q=FIRE.pat[i];q.amt-=dt*(q.ret?.004:.035);if(q.amt<=0)FIRE.pat.splice(i,1)}
+  let burning=0;const spawn=[];
+  for(const c of FIRE.cells){if(c.out)continue;
+    if(c.wet>0){c.wet=Math.max(0,c.wet-dt*(.03+c.I*.08));c.I-=dt*Math.min(.05,c.wet*.2)}            // wet fuel cools, steam takes the water
+    else if(c.fuel>0)c.I+=dt*.05*c.f.rate*(1-c.I);                                                  // dry fuel heats up
+    c.fuel-=dt*c.I*.012;if(c.fuel<=0)c.I-=dt*.08;                                                  // burns through its fuel, then dies down
+    if(c.I<=.02){c.out=true;c.I=0;continue}burning++;
+    if(c.I<.4)continue;
+    // spread: downwind and uphill much faster, against the wind barely at all
+    const p=dt*.06*c.I*(1+wk*.12);if(Math.random()>p)continue;
+    const a=wk>1.5?wd+(Math.random()+Math.random()+Math.random()-1.5)*(2.6/(1+wk*.18)):Math.random()*Math.PI*2,dist=22+Math.random()*12+wk*1.2,
+      tx=c.x+Math.sin(a)*dist,tz=c.z+Math.cos(a)*dist,up=(groundAt(tx,tz)-c.y)/dist,f=fuelAt(tx,tz);if(!f)continue;
+    {const blk=Math.max(patAt((c.x+tx)/2,(c.z+tz)/2),patAt(c.x+(tx-c.x)*.75,c.z+(tz-c.z)*.75));if(blk>0&&Math.random()<Math.min(.97,blk*1.3))continue}
+    const chance=f.rate*(up>0?1+up*5:Math.max(.35,1+up*2));if(Math.random()<Math.min(1,chance*.7))spawn.push([tx,tz,.25]);
+    // embers: a hot fire in strong wind lights spot fires well ahead of the front
+    if(c.I>.85&&wk>5&&Math.random()<dt*.012*(wk/8)){const sd=70+Math.random()*120+wk*6,sa=wd+(Math.random()-.5)*.6;spawn.push([c.x+Math.sin(sa)*sd,c.z+Math.cos(sa)*sd,.2])}}
+  for(const[x,z,I]of spawn)fireIgnite(x,z,I);
+  return burning}
 function updateFire(dt){if(!FIRE.on)return;const now=performance.now()/1000;
-  if(state==='play'&&!P.crashed){
-    fireDropTick(dt);
-    // falling water parcels: wind-blown, spread out, douse the cells they land near
-    for(let i=FIRE.drops.length-1;i>=0;i--){const d=FIRE.drops[i];d.v.y-=9.81*dt;d.v.multiplyScalar(1-.6*dt);d.v.x+=WIND.base.x*dt*.4;d.v.z+=WIND.base.z*dt*.4;d.p.addScaledVector(d.v,dt);d.sp+=dt*9;
-      const g=Math.max(groundAt(d.p.x,d.p.z),0);if(d.p.y<=g+.5){const R=10+d.sp;for(const c of FIRE.cells){if(c.out)continue;const dd=Math.hypot(c.x-d.p.x,c.z-d.p.z);if(dd<R+c.r*.5){c.I-=d.m/(FIRE.kind==='base'?150:200)*(1-dd/(R+c.r))*1.6;c.wet=6}}FIRE.drops.splice(i,1)}}
-    // fire growth + spread downwind
-    const wv=WIND.base;let burning=0;
-    for(const c of FIRE.cells){if(c.out)continue;if(c.wet>0)c.wet-=dt;else c.I=Math.min(1,c.I+dt*.025);
-      if(c.I<=0){c.out=true;c.I=0;continue}burning++;
-      if(c.I>.55&&Math.random()<dt*.05*c.I){const a=Math.atan2(wv.x,wv.z)+(Math.random()-.5)*2.4*(wv.length()>2?1:2.6),d=26+Math.random()*16;fireIgnite(c.x+Math.sin(a)*d,c.z+Math.cos(a)*d,.25)}}
-    // heat + smoke make it bumpy down low
-    const fd=Math.hypot(P.pos.x-FIRE.cx,P.pos.z-FIRE.cz);if(fd<300&&P.pos.y-groundAt(P.pos.x,P.pos.z)<180&&!P.onGround){P.vel.y+=(Math.random()-.4)*dt*9;P.w.x+=(Math.random()-.5)*dt*.6}
-    let info=fireRefill(dt);if(FIRE.dropping)info='DROPPING… '+Math.round(FIRE.load/FIRE.cap*100)+'% left';
-    if(!burning&&FIRE.cells.length){const t=(performance.now()-FIRE.t0)/1000,acres=FIRE.cells.length,pts=Math.max(200,Math.round(3000-t*6-acres*25));FIRE.score+=pts;
+  if(state==='play'&&!P.crashed&&dt>0){
+    fireDropTick(dt);const burning=fireSim(dt);
+    // heat rises: updraft and turbulence over the hot part of the fire
+    const agl=P.pos.y-groundAt(P.pos.x,P.pos.z);if(!P.onGround&&agl<260){let heat=0;for(const c of FIRE.cells)if(!c.out){const d2=(c.x-P.pos.x)**2+(c.z-P.pos.z)**2;if(d2<6400)heat+=c.I*c.f.heat*(1-d2/6400)}
+      if(heat>0){const k=Math.min(3,heat)*(1-agl/260);P.vel.y+=dt*k*(5+Math.random()*6);P.vel.x+=(Math.random()-.5)*dt*k*8;P.vel.z+=(Math.random()-.5)*dt*k*8;P.w.x+=(Math.random()-.5)*dt*k*.9;P.w.z+=(Math.random()-.5)*dt*k*.6}}
+    let info=fireRefill(dt);if(FIRE.dropping)info='DROPPING… '+Math.round(FIRE.load/FIRE.cap*100)+'% left · coverage '+Math.round((FIRE.eff||0)*100)+'%'+((FIRE.eff||1)<.6?' — go lower / slower':'');
+    if(!burning&&FIRE.cells.length&&!FIRE.wait){const t=(performance.now()-FIRE.t0)/1000,acres=Math.round(FIRE.cells.length*.15*10)/10,pts=Math.max(200,Math.round(3200-t*6-FIRE.cells.length*22));FIRE.score+=pts;
       const key='skyward_fire_'+SP.id+'_'+MAP,best=+lsGet(key)||0;if(FIRE.score>best)lsSet(key,FIRE.score);
       showMsg('FIRE OUT','+'+pts+' pts · '+t.toFixed(0)+' s · '+acres+' acres burned · total '+FIRE.score+(FIRE.score>best?' · NEW BEST':''),'#3cff8a',5500);beep(880,.15,'triangle',.2);setTimeout(()=>beep(1320,.2,'triangle',.2),120);
-      FIRE.cells.forEach(c=>c.done=1);FIRE.cells.length&&(FIRE.cells=FIRE.cells.filter(c=>c.out));setTimeout(()=>{if(FIRE.on)fireNext()},6000);FIRE.wait=1}
-    else if(burning)FIRE.wait=0;
-    if(FIRE.cells.filter(c=>!c.out).length>=FMAX-5&&!FIRE.lost){FIRE.lost=1;showMsg('FIRE ESCAPED','It got too big — a new fire in a moment','#ff6a5a',4500);setTimeout(()=>{FIRE.lost=0;if(FIRE.on)fireNext()},5000)}
-    // HUD (8x a second)
-    if((FIRE.hudT+=dt)>.12){FIRE.hudT=0;axes();const brg=Math.atan2(FIRE.cx-P.pos.x,-(FIRE.cz-P.pos.z)),hd=Math.atan2(_f.x,-_f.z),dist=fd;
-      const pct=FIRE.cells.length?Math.round((1-burning/FIRE.cells.length)*100):0,lf=Math.round(FIRE.load/FIRE.cap*100);
-      $('mission').innerHTML=`<div class="mt">WILDFIRE ${FIRE.n} · ${burning} burning · ${pct}% out · ${FIRE.score} pts</div><div class="mo">${FIRE.load<1?(FIRE.kind==='scoop'?'Empty — skim a lake at speed, gear UP':FIRE.kind==='bucket'?'Empty — hover low over water':'Empty — land on a runway and stop'):'Hold <b>B</b> to drop'+(isTouch?' (DROP button)':'')+' — fly low and slow over the flames'}</div><div class="mr"><span class="ma" style="transform:rotate(${brg-hd}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · ${FIRE.kind==='base'?'retardant':'water'} <span style="display:inline-block;width:70px;height:8px;background:#234;vertical-align:middle;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${lf}%;background:${FIRE.kind==='base'?'#e0503a':'#5fc0ff'}"></span></span> ${lf}%</div>${info?`<div class="mi">${info}</div>`:''}`}}
-  // visuals
-  let fi=0,si=0,ci=0;
-  for(const c of FIRE.cells){if(ci<FMAX&&(c.out||c.I>.15)){_fo.position.set(c.x,c.y+.25,c.z);_fo.rotation.set(-Math.PI/2,0,c.ph);const k=c.r*(c.out?1.1:.8);_fo.scale.set(k,k,1);_fo.updateMatrix();fScorch.setMatrixAt(ci++,_fo.matrix)}
-    if(!c.out&&c.I>0){for(let j=0;j<2&&fi<FMAX*2;j++){const fl=.75+.25*Math.sin(now*(9+j*4)+c.ph*3),h=(9+c.I*20)*fl*(j?0.6:1),w=c.r*.6*(.6+c.I*.4)*(j?0.7:1);
-        _fo.position.set(c.x+(j?Math.sin(c.ph)*4:0),c.y+h/2,c.z+(j?Math.cos(c.ph)*4:0));_fo.rotation.set(0,now*.5+c.ph,0);_fo.scale.set(w,h,w);_fo.updateMatrix();fFlame.setMatrixAt(fi++,_fo.matrix)}}
-    const sm=c.out?Math.max(0,(c.wet||0)/6):c.I;if(sm>.05)for(let j=0;j<FSMK&&si<FMAX*FSMK;j++){const t=((now*.12+j/FSMK+c.ph)%1),sz=(6+t*26)*(.5+sm*.6);
-      _fo.position.set(c.x+WIND.base.x*t*14,c.y+10+t*110,c.z+WIND.base.z*t*14);_fo.rotation.set(0,0,0);_fo.scale.set(sz,sz,sz);_fo.updateMatrix();fSmoke.setMatrixAt(si++,_fo.matrix)}}
-  if(fFlame){fFlame.count=fi;fScorch.count=ci;fSmoke.count=si;fFlame.instanceMatrix.needsUpdate=fScorch.instanceMatrix.needsUpdate=fSmoke.instanceMatrix.needsUpdate=true}}
+      FIRE.wait=1;setTimeout(()=>{FIRE.wait=0;if(FIRE.on)fireNext()},6000)}
+    if(burning>=FMAX-8&&!FIRE.lost){FIRE.lost=1;showMsg('FIRE ESCAPED','It got too big — a new fire in a moment','#ff6a5a',4500);setTimeout(()=>{if(FIRE.on)fireNext()},5000)}
+    if((FIRE.hudT+=dt)>.12){FIRE.hudT=0;axes();const dist=Math.hypot(P.pos.x-FIRE.cx,P.pos.z-FIRE.cz);
+      // aim at the hottest part (head of the fire), not where it started
+      let hx=FIRE.cx,hz=FIRE.cz,hb=-1;for(const c of FIRE.cells)if(!c.out&&c.I>hb){hb=c.I;hx=c.x;hz=c.z}if(burning){FIRE.cx+=(hx-FIRE.cx)*.02;FIRE.cz+=(hz-FIRE.cz)*.02}
+      const brg=Math.atan2(hx-P.pos.x,-(hz-P.pos.z)),hd=Math.atan2(_f.x,-_f.z),pct=FIRE.cells.length?Math.round((1-burning/FIRE.cells.length)*100):0,lf=Math.round(FIRE.load/FIRE.cap*100);
+      const fuels={};for(const c of FIRE.cells)if(!c.out)fuels[c.f.name]=(fuels[c.f.name]||0)+1;const fl=Object.keys(fuels).sort((a,b)=>fuels[b]-fuels[a])[0]||'—';
+      $('mission').innerHTML=`<div class="mt">WILDFIRE ${FIRE.n} · ${burning} burning (${fl}) · ${pct}% out · ${FIRE.score} pts</div><div class="mo">${FIRE.load<1?(FIRE.kind==='scoop'?'Empty — skim a lake at speed, gear UP':FIRE.kind==='bucket'?'Empty — hover low over water':'Empty — land on a runway and stop'):'Hold <b>B</b> to drop'+(isTouch?' (DROP)':'')+(FIRE.kind==='base'?' — lay retardant ahead of the fire (downwind) to stop it':' — hit the hottest flames, 30–60 m up, slow')}</div><div class="mr"><span class="ma" style="transform:rotate(${brg-hd}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · wind ${WIND.kt} kt from ${String(WIND.dir).padStart(3,'0')}° · ${FIRE.kind==='base'?'retardant':'water'} <span style="display:inline-block;width:64px;height:8px;background:#234;vertical-align:middle;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${lf}%;background:${FIRE.kind==='base'?'#e0503a':'#5fc0ff'}"></span></span> ${lf}%</div>${info?`<div class="mi">${info}</div>`:''}`}}
+  // visuals: flame size/colour from heat, steam where it's wet, scorch where it has burned, red/dark patches where it was dropped
+  let fi=0,si=0,ci=0,pi=0;
+  for(const c of FIRE.cells){if(ci<FMAX&&(c.out||c.I>.15)){_fo.position.set(c.x,c.y+.25,c.z);_fo.rotation.set(-Math.PI/2,0,c.ph);const k=c.r*(c.out?1.15:.85);_fo.scale.set(k,k,1);_fo.updateMatrix();fScorch.setMatrixAt(ci++,_fo.matrix)}
+    if(!c.out&&c.I>0){const H=c.f.heat;for(let j=0;j<2&&fi<FMAX*2;j++){const fl=.75+.25*Math.sin(now*(9+j*4)+c.ph*3),h=(6+c.I*22*H)*fl*(j?0.6:1),w=c.r*.6*(.55+c.I*.45)*(j?0.7:1);
+        _fo.position.set(c.x+(j?Math.sin(c.ph)*4:0)+WIND.base.x*.25,c.y+h/2,c.z+(j?Math.cos(c.ph)*4:0)+WIND.base.z*.25);_fo.rotation.set(WIND.base.z*.012,now*.5+c.ph,-WIND.base.x*.012);_fo.scale.set(w,h,w);_fo.updateMatrix();
+        fFlame.setMatrixAt(fi,_fo.matrix);fFlame.setColorAt(fi,_fc.setHSL(.03+.07*c.I*(j?1.2:1),1,.45+.1*c.I));fi++}}
+    const steam=c.wet>.02,sm=c.out?(steam?.4:0):Math.max(c.I,steam?.5:0);
+    if(sm>.05)for(let j=0;j<FSMK&&si<FMAX*FSMK;j++){const t=((now*.12+j/FSMK+c.ph)%1),sz=(4+t*28)*(.5+sm*.6)*(c.f.heat);
+      _fo.position.set(c.x+WIND.base.x*t*14,c.y+14+c.I*16+t*110,c.z+WIND.base.z*t*14);_fo.rotation.set(0,0,0);_fo.scale.set(sz,sz,sz);_fo.updateMatrix();fSmoke.setMatrixAt(si,_fo.matrix);
+      fSmoke.setColorAt(si,_fc.set(steam&&c.I<.5?0xd8dde0:c.f.name==='forest'?0x2a2724:0x4a4642));si++}}
+  for(const q of FIRE.pat){if(pi>=FPAT)break;_fo.position.set(q.x,q.y+.35+pi*.002,q.z);_fo.rotation.set(-Math.PI/2,0,0);_fo.scale.set(q.r,q.r,1);_fo.updateMatrix();fPat.setMatrixAt(pi,_fo.matrix);
+    fPat.setColorAt(pi,_fc.set(q.ret?0xc8402a:0x3d3a30).lerp(_fc2.set(0x6b8a52),1-Math.min(1,q.amt)));pi++}
+  if(fFlame){fFlame.count=fi;fScorch.count=ci;fSmoke.count=si;fPat.count=pi;for(const m of[fFlame,fScorch,fSmoke,fPat]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}}
+const _fc2=new THREE.Color();
 
 /* ---------------- location damage: parts break off ---------------- */
 const PART_HP={wingL:18,wingR:18,tail:15,engine:22};
