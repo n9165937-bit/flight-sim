@@ -108,6 +108,17 @@ Combat: Space guns · M missile · B bomb · F flares · 1 switch missile · 2 s
 - **P-40 Warhawk**: WWII shark-mouth fighter with six .50 cals and one 500 lb bomb; flies Dogfight and Strike.
 - **F-14 Tomcat**: twin-tail Navy fighter with swing wings that sweep back as you speed up; Sidewinders, AMRAAMs and GBU-12s, and it launches and traps on the carriers.
 
+## Cargo Runs
+Pick **Cargo Runs** on the mode menu with any plane (helicopters get Heli Missions). You get a load, a destination and a pay rate; land there, stop, and hold for 4 s to unload, then the next leg starts from where you are. The cargo adds real weight (12–30% of the plane's mass), so takeoffs get longer.
+
+Where you go depends on the plane:
+- **Floatplane (Lake Hopper):** mostly seaplane bases on lakes / the ocean (gear UP), sometimes paved runways (gear DOWN).
+- **Bush plane (Ridge Runner):** mostly remote **dirt strips** (420–540 m, cone markers and a windsock, a bit draggier to roll on).
+- **Small props:** a mix of dirt strips and paved runways.
+- **Jets / heavies:** paved runways long enough for them (1,200 m+ / 1,800 m+).
+
+Dirt strips and remote landings pay more. Valley, Alpine, Desert and Canyon each have up to 3 dirt strips; Valley, Ocean and City have seaplane bases. City has only one runway, so land planes can't do cargo runs there.
+
 ## Lake Hopper floatplane + water physics
 An amphibious floatplane. In Free Flight it starts on the nearest open water. **Gear UP for water, DOWN for runways.** Landing on water with the wheels down flips it, and landing on dry land on the floats skids to a stop (fast = crash). On the water: no brakes, weak side grip (it weathervanes into the wind), hydrodynamic drag that peaks while the floats are plowing, then drops when they climb **on the step** and plane. Spray comes off the floats, the plane bobs on the waves, splashdowns throw a splash, and any crash into water throws a big one. Takeoff from water is about 550 m with flaps 1.
 
