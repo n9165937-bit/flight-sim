@@ -117,6 +117,7 @@ select{background:rgba(20,45,70,.8);color:#fff;border:1px solid rgba(160,220,255
 .pip{position:absolute;width:14px;height:14px;border:2px solid #ffd23a;border-radius:50%;transform:translate(-50%,-50%)}.gunx{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);border:2px solid rgba(120,255,160,.7);border-radius:50%}
 #dfhit{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 45%,rgba(255,0,0,.8));opacity:0;z-index:3}
 body.touch #dfhud{top:44px;min-width:0;padding:4px 10px}body.touch #dfhud .dt,body.touch #dfhud .dw{font-size:11px}
+.mbtn.fire{background:linear-gradient(180deg,rgba(170,60,20,.6),rgba(90,25,10,.6));border-color:rgba(255,150,90,.5)}
 .mbtn.cargo{background:linear-gradient(180deg,rgba(150,105,40,.55),rgba(80,52,18,.55));border-color:rgba(255,200,120,.45)}
 .mbtn.heli{background:linear-gradient(180deg,rgba(40,120,80,.55),rgba(15,60,40,.55));border-color:rgba(120,255,170,.45)}
 #mission{position:absolute;top:66px;left:50%;transform:translateX(-50%);padding:8px 16px;text-align:center;min-width:340px;max-width:92vw}
@@ -141,6 +142,7 @@ summary{cursor:pointer;color:#8fc4e8;letter-spacing:2px;font-weight:700;font-siz
 #tthr{position:absolute;right:30px;bottom:240px;width:56px;height:170px;border-radius:12px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:auto}
 #tthrf{position:absolute;left:0;right:0;bottom:0;background:rgba(255,160,50,.55);border-radius:10px}
 #tbtns{position:absolute;right:100px;bottom:240px;display:grid;grid-template-columns:repeat(2,64px);gap:8px;pointer-events:auto}
+#tbtns #tdrop{background:rgba(30,110,170,.8);border-color:#8fd0ff;width:84px}
 #tbtns #tfire{background:rgba(160,30,25,.8);border-color:#ff8a7a;width:84px}#tbtns #tmsl,#tbtns #tflr{background:rgba(110,40,20,.7)}
 #tbtns button{width:64px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(8,18,28,.6);color:#fff;font:700 14px 'Rajdhani',sans-serif}
 button{touch-action:manipulation}
@@ -229,7 +231,7 @@ body.touch #result{max-height:88vh;overflow:auto;padding:12px 16px}body.touch #r
 <div id="touch" class="hidden">
   <div id="tjoy"><div id="tknob"></div></div>
   <div id="tthr"><div id="tthrf"></div></div>
-  <div id="tbtns"><button id="tgear">GEAR</button><button id="tcob">COBRA</button><button id="tflap">FLAP ▼</button><button id="tflapu">FLAP ▲</button><button id="tbrk">BRAKE</button><button id="tcam">CAM</button><button id="tej">EJECT</button><button id="tmsel" class="hidden">MSL ▸</button><button id="tbsel" class="hidden">BMB ▸</button><button id="tgs" class="hidden">ORBIT</button><button id="tfire" class="hidden">FIRE</button><button id="tmsl" class="hidden">MSL</button><button id="tflr" class="hidden">FLR</button><button id="tbmb" class="hidden">BOMB</button><button id="tnvg">NVG</button></div>
+  <div id="tbtns"><button id="tgear">GEAR</button><button id="tcob">COBRA</button><button id="tflap">FLAP ▼</button><button id="tflapu">FLAP ▲</button><button id="tbrk">BRAKE</button><button id="tcam">CAM</button><button id="tej">EJECT</button><button id="tmsel" class="hidden">MSL ▸</button><button id="tbsel" class="hidden">BMB ▸</button><button id="tgs" class="hidden">ORBIT</button><button id="tfire" class="hidden">FIRE</button><button id="tmsl" class="hidden">MSL</button><button id="tflr" class="hidden">FLR</button><button id="tbmb" class="hidden">BOMB</button><button id="tdrop" class="hidden">DROP</button><button id="tnvg">NVG</button></div>
 </div>
 
 <div id="menu">
@@ -258,6 +260,7 @@ body.touch #result{max-height:88vh;overflow:auto;padding:12px 16px}body.touch #r
       <button class="mbtn" data-mode="runway"><b>Takeoff</b><span>Start lined up on the runway</span></button>
       <button class="mbtn" data-mode="air"><b>Free Flight</b><span>Start airborne at cruise</span></button>
       <button class="mbtn" data-mode="rings"><b>Ring Course</b><span>12 gold rings against the clock</span></button>
+      <button class="mbtn fire" data-mode="fire"><b>Firefighting</b><span>Scoop water, bomb wildfires</span></button>
       <button class="mbtn cargo" data-mode="cargo"><b>Cargo Runs</b><span>Bush strips, lakes &amp; airports</span></button>
       <button class="mbtn heli" data-mode="missions"><b>Heli Missions</b><span>Rescues &amp; cargo lifts</span></button>
       <button class="mbtn pvp" data-mode="dogfight"><b>Dogfight</b><span>Fight AI pilots or players</span></button>
@@ -2841,6 +2844,75 @@ function updateCargo(dt){if(!CG.on||P.crashed||!CG.dest)return;axes();const d=CG
   if((CG.hudT=(CG.hudT||0)+dt)<.12)return;CG.hudT=0;
   $('mission').innerHTML=`<div class="mt">CARGO RUN ${CG.leg} · ${CG.what.toUpperCase()} · $${CG.pay}</div><div class="mo">To ${cgName(d)} — ${CG.kind}</div><div class="mr"><span class="ma" style="transform:rotate(${rel}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · ${Math.round(el*3.281)} ft elev${d.len?' · '+Math.round(d.len*3.281)+' ft long':''} · load ${Math.round((P.payload||0)*2.205)} lb · $${CG.score}</div>${info?`<div class="mi">${info}</div>`:''}`}
 
+/* ---------------- firefighting: scoop/refill, drop water on spreading wildfires ---------------- */
+// One instanced mesh each for flames, smoke and scorch keeps this to 3 draw calls however big the fire gets.
+const FIRE={on:false,cells:[],drops:[],n:0,score:0,t0:0,load:0,cap:0,kind:'water',hold:0,cx:0,cz:0,hudT:0,refT:0,dropping:false,msgT:0};
+const FMAX=90,FSMK=3;let fFlame=null,fSmoke=null,fScorch=null;const _fo=new THREE.Object3D();
+function fireMeshes(){if(fFlame)return;
+  fFlame=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7,1,true),new THREE.MeshBasicMaterial({color:0xff7a1a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),FMAX*2);
+  fSmoke=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0x3a3632,transparent:true,opacity:.5,depthWrite:false}),FMAX*FSMK);
+  fScorch=new THREE.InstancedMesh(new THREE.CircleGeometry(1,14),new THREE.MeshLambertMaterial({color:0x1d1a17}),FMAX);
+  for(const m of[fFlame,fSmoke,fScorch]){m.frustumCulled=false;m.count=0;scene.add(m)}}
+function fireCap(){return Math.round(SP.heli?SP.mass*.35:SP.float?SP.mass*.55:SP.mass>40000?SP.mass*.22:SP.jet?SP.mass*.25:SP.mass*.4)}
+function fireRefillKind(){return SP.heli?'bucket':SP.float?'scoop':'base'}
+function fireClear(){FIRE.on=false;FIRE.cells=[];FIRE.drops=[];if(fFlame){fFlame.count=fSmoke.count=fScorch.count=0}P.payload=0;touch.drop=false;$('tdrop')&&$('tdrop').classList.add('hidden');$('mission').classList.add('hidden')}
+function fireSpot(){for(let k=0;k<3000;k++){const a=Math.random()*Math.PI*2,d=1800+Math.random()*2200,x=P.pos.x+Math.cos(a)*d,z=P.pos.z+Math.sin(a)*d;
+    if(Math.abs(x)>4300||Math.abs(z)>4300)continue;const g=groundAt(x,z);if(g<4||nearAirport(x,z,250))continue;if(CITY.obsOn&&cityHit(x,z,g,g+40))continue;
+    let ok=true;for(let i=0;i<6;i++){const q=i/6*Math.PI*2;if(groundAt(x+Math.cos(q)*120,z+Math.sin(q)*120)<4)ok=false}if(ok)return[x,z]}
+  return[P.pos.x+2500,P.pos.z]}
+function fireStart(){fireClear();fireMeshes();FIRE.on=true;FIRE.n=0;FIRE.score=0;$('mission').classList.remove('hidden');$('tdrop').classList.toggle('hidden',!isTouch);
+  FIRE.cap=fireCap();FIRE.kind=fireRefillKind();
+  if(FIRE.kind==='scoop'){const w=waterBases();if(w.length){const b=w[Math.floor(Math.random()*w.length)];floatPlace(b.x,b.z)}}
+  FIRE.load=FIRE.cap;P.payload=FIRE.load;fireNext()}
+function fireNext(){FIRE.cells=[];FIRE.drops=[];FIRE.n++;FIRE.t0=performance.now();const[x,z]=fireSpot();FIRE.cx=x;FIRE.cz=z;FIRE.burnt=0;
+  const n=6+Math.min(10,FIRE.n*2);for(let i=0;i<n*3&&FIRE.cells.length<n;i++){const a=Math.random()*Math.PI*2,d=Math.random()*(60+n*8);fireIgnite(x+Math.cos(a)*d,z+Math.sin(a)*d,.5+Math.random()*.3)}
+  showMsg('WILDFIRE '+FIRE.n,'Fire reported '+(Math.hypot(x-P.pos.x,z-P.pos.z)/1000).toFixed(1)+' km away — '+(FIRE.kind==='scoop'?'scoop water from a lake (gear UP, skim at speed)':FIRE.kind==='bucket'?'dip your bucket in water (hover low)':'reload retardant at any runway'),'#ff9a5a',5500)}
+function fireIgnite(x,z,I){if(FIRE.cells.length>=FMAX)return;const g=groundAt(x,z);if(g<.5)return;
+  for(const c of FIRE.cells)if(Math.hypot(c.x-x,c.z-z)<22)return;FIRE.cells.push({x,z,y:g,I,out:false,r:12+Math.random()*8,ph:Math.random()*9})}
+function fireDropTick(dt){const want=(keys.KeyB||touch.drop||keys.Space&&false)&&FIRE.load>0&&!P.onGround;FIRE.dropping=want;if(!want)return;
+  const rate=FIRE.cap/3.2,m=Math.min(FIRE.load,rate*dt);FIRE.load-=m;P.payload=FIRE.load;axes();
+  FIRE.acc=(FIRE.acc||0)+dt;if(FIRE.acc>.06){FIRE.acc=0;const p=P.pos.clone().addScaledVector(_u,-1.6);FIRE.drops.push({p,v:P.vel.clone().multiplyScalar(.85).add(new V3(0,-2,0)),m:rate*.06,sp:3});
+    if(parts.length<300){const col=FIRE.kind==='base'?0xd8402a:0xe8f4fb;for(let i=0;i<3;i++){const mm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.8,depthWrite:false}));mm.position.copy(p);const k=1+Math.random()*1.5;mm.scale.set(k,k,k);scene.add(mm);
+      parts.push({m:mm,v:P.vel.clone().multiplyScalar(.8).add(new V3((Math.random()-.5)*5,-2-Math.random()*3,(Math.random()-.5)*5)),life:2.2,max:2.2,fire:true})}}}
+  if(!FIRE.msgT||performance.now()-FIRE.msgT>4000){FIRE.msgT=performance.now();beep(180,.25,'sawtooth',.05)}}
+function fireRefill(dt){if(FIRE.load>=FIRE.cap)return'';const hv=Math.hypot(P.vel.x,P.vel.z),onW=groundAt(P.pos.x,P.pos.z)<.3;
+  if(FIRE.kind==='scoop'&&P.onGround&&onW&&P.gearT<.5&&hv>SP.stall*.5){FIRE.load=Math.min(FIRE.cap,FIRE.load+FIRE.cap/11*dt);P.payload=FIRE.load;if(Math.random()<dt*25)waterSpray(hv*1.4);return'SCOOPING… '+Math.round(FIRE.load/FIRE.cap*100)+'%'}
+  if(FIRE.kind==='bucket'&&onW&&P.pos.y-0<12&&hv<12){FIRE.load=Math.min(FIRE.cap,FIRE.load+FIRE.cap/3.5*dt);P.payload=FIRE.load;return'FILLING BUCKET… '+Math.round(FIRE.load/FIRE.cap*100)+'%'}
+  const rw=onRunway(P.pos.x,P.pos.z);if(P.onGround&&rw&&hv<2){FIRE.refT+=dt;if(FIRE.refT>2.5){FIRE.load=FIRE.cap;P.payload=FIRE.load;FIRE.refT=0;showMsg('RELOADED',FIRE.kind==='base'?'Retardant tanks full':'Tanks full','#9fe0ff',2000)}return'Reloading… '+Math.max(0,2.5-FIRE.refT).toFixed(1)+' s'}
+  FIRE.refT=0;return''}
+function updateFire(dt){if(!FIRE.on)return;const now=performance.now()/1000;
+  if(state==='play'&&!P.crashed){
+    fireDropTick(dt);
+    // falling water parcels: wind-blown, spread out, douse the cells they land near
+    for(let i=FIRE.drops.length-1;i>=0;i--){const d=FIRE.drops[i];d.v.y-=9.81*dt;d.v.multiplyScalar(1-.6*dt);d.v.x+=WIND.base.x*dt*.4;d.v.z+=WIND.base.z*dt*.4;d.p.addScaledVector(d.v,dt);d.sp+=dt*9;
+      const g=Math.max(groundAt(d.p.x,d.p.z),0);if(d.p.y<=g+.5){const R=10+d.sp;for(const c of FIRE.cells){if(c.out)continue;const dd=Math.hypot(c.x-d.p.x,c.z-d.p.z);if(dd<R+c.r*.5){c.I-=d.m/(FIRE.kind==='base'?150:200)*(1-dd/(R+c.r))*1.6;c.wet=6}}FIRE.drops.splice(i,1)}}
+    // fire growth + spread downwind
+    const wv=WIND.base;let burning=0;
+    for(const c of FIRE.cells){if(c.out)continue;if(c.wet>0)c.wet-=dt;else c.I=Math.min(1,c.I+dt*.025);
+      if(c.I<=0){c.out=true;c.I=0;continue}burning++;
+      if(c.I>.55&&Math.random()<dt*.05*c.I){const a=Math.atan2(wv.x,wv.z)+(Math.random()-.5)*2.4*(wv.length()>2?1:2.6),d=26+Math.random()*16;fireIgnite(c.x+Math.sin(a)*d,c.z+Math.cos(a)*d,.25)}}
+    // heat + smoke make it bumpy down low
+    const fd=Math.hypot(P.pos.x-FIRE.cx,P.pos.z-FIRE.cz);if(fd<300&&P.pos.y-groundAt(P.pos.x,P.pos.z)<180&&!P.onGround){P.vel.y+=(Math.random()-.4)*dt*9;P.w.x+=(Math.random()-.5)*dt*.6}
+    let info=fireRefill(dt);if(FIRE.dropping)info='DROPPING… '+Math.round(FIRE.load/FIRE.cap*100)+'% left';
+    if(!burning&&FIRE.cells.length){const t=(performance.now()-FIRE.t0)/1000,acres=FIRE.cells.length,pts=Math.max(200,Math.round(3000-t*6-acres*25));FIRE.score+=pts;
+      const key='skyward_fire_'+SP.id+'_'+MAP,best=+lsGet(key)||0;if(FIRE.score>best)lsSet(key,FIRE.score);
+      showMsg('FIRE OUT','+'+pts+' pts · '+t.toFixed(0)+' s · '+acres+' acres burned · total '+FIRE.score+(FIRE.score>best?' · NEW BEST':''),'#3cff8a',5500);beep(880,.15,'triangle',.2);setTimeout(()=>beep(1320,.2,'triangle',.2),120);
+      FIRE.cells.forEach(c=>c.done=1);FIRE.cells.length&&(FIRE.cells=FIRE.cells.filter(c=>c.out));setTimeout(()=>{if(FIRE.on)fireNext()},6000);FIRE.wait=1}
+    else if(burning)FIRE.wait=0;
+    if(FIRE.cells.filter(c=>!c.out).length>=FMAX-5&&!FIRE.lost){FIRE.lost=1;showMsg('FIRE ESCAPED','It got too big — a new fire in a moment','#ff6a5a',4500);setTimeout(()=>{FIRE.lost=0;if(FIRE.on)fireNext()},5000)}
+    // HUD (8x a second)
+    if((FIRE.hudT+=dt)>.12){FIRE.hudT=0;axes();const brg=Math.atan2(FIRE.cx-P.pos.x,-(FIRE.cz-P.pos.z)),hd=Math.atan2(_f.x,-_f.z),dist=fd;
+      const pct=FIRE.cells.length?Math.round((1-burning/FIRE.cells.length)*100):0,lf=Math.round(FIRE.load/FIRE.cap*100);
+      $('mission').innerHTML=`<div class="mt">WILDFIRE ${FIRE.n} · ${burning} burning · ${pct}% out · ${FIRE.score} pts</div><div class="mo">${FIRE.load<1?(FIRE.kind==='scoop'?'Empty — skim a lake at speed, gear UP':FIRE.kind==='bucket'?'Empty — hover low over water':'Empty — land on a runway and stop'):'Hold <b>B</b> to drop'+(isTouch?' (DROP button)':'')+' — fly low and slow over the flames'}</div><div class="mr"><span class="ma" style="transform:rotate(${brg-hd}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · ${FIRE.kind==='base'?'retardant':'water'} <span style="display:inline-block;width:70px;height:8px;background:#234;vertical-align:middle;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${lf}%;background:${FIRE.kind==='base'?'#e0503a':'#5fc0ff'}"></span></span> ${lf}%</div>${info?`<div class="mi">${info}</div>`:''}`}}
+  // visuals
+  let fi=0,si=0,ci=0;
+  for(const c of FIRE.cells){if(ci<FMAX&&(c.out||c.I>.15)){_fo.position.set(c.x,c.y+.25,c.z);_fo.rotation.set(-Math.PI/2,0,c.ph);const k=c.r*(c.out?1.1:.8);_fo.scale.set(k,k,1);_fo.updateMatrix();fScorch.setMatrixAt(ci++,_fo.matrix)}
+    if(!c.out&&c.I>0){for(let j=0;j<2&&fi<FMAX*2;j++){const fl=.75+.25*Math.sin(now*(9+j*4)+c.ph*3),h=(9+c.I*20)*fl*(j?0.6:1),w=c.r*.6*(.6+c.I*.4)*(j?0.7:1);
+        _fo.position.set(c.x+(j?Math.sin(c.ph)*4:0),c.y+h/2,c.z+(j?Math.cos(c.ph)*4:0));_fo.rotation.set(0,now*.5+c.ph,0);_fo.scale.set(w,h,w);_fo.updateMatrix();fFlame.setMatrixAt(fi++,_fo.matrix)}}
+    const sm=c.out?Math.max(0,(c.wet||0)/6):c.I;if(sm>.05)for(let j=0;j<FSMK&&si<FMAX*FSMK;j++){const t=((now*.12+j/FSMK+c.ph)%1),sz=(6+t*26)*(.5+sm*.6);
+      _fo.position.set(c.x+WIND.base.x*t*14,c.y+10+t*110,c.z+WIND.base.z*t*14);_fo.rotation.set(0,0,0);_fo.scale.set(sz,sz,sz);_fo.updateMatrix();fSmoke.setMatrixAt(si++,_fo.matrix)}}
+  if(fFlame){fFlame.count=fi;fScorch.count=ci;fSmoke.count=si;fFlame.instanceMatrix.needsUpdate=fScorch.instanceMatrix.needsUpdate=fSmoke.instanceMatrix.needsUpdate=true}}
+
 /* ---------------- location damage: parts break off ---------------- */
 const PART_HP={wingL:18,wingR:18,tail:15,engine:22};
 const PART_NAME={wingL:'LEFT WING',wingR:'RIGHT WING',tail:'TAIL',engine:'ENGINE'};
@@ -3268,7 +3340,7 @@ function ccip(){const p=P.pos.clone(),v=P.vel.clone();for(let t=0;t<40;t+=.1){v.
 let state='menu',mode='runway',camMode=lsGet('skyward_cam')==='1'?1:0,camSaved=camMode;const camPos=new V3();
 function startMode(m){
   gsOff();
-  if(m==='cargo'&&SP.heli)m='missions';if(m==='missions'&&!SP.heli)selectPlane('bell407');misClear();cgClear();dfClear();armVisual(loadGet(SP.id));tkStop();FUEL.on=false;FUEL.f=1;FUEL.out=false;FUEL.bingo=false;
+  if(m==='cargo'&&SP.heli)m='missions';if(m==='missions'&&!SP.heli)selectPlane('bell407');misClear();cgClear();fireClear();dfClear();armVisual(loadGet(SP.id));tkStop();FUEL.on=false;FUEL.f=1;FUEL.out=false;FUEL.bingo=false;
   mode=m;clearParts();P.crashed=false;P.w.set(0,0,0);P.flaps=0;P.airTime=0;P.gear=P.gearT=1;P.cobra=null;P.flapT=0;trails.forEach(t=>t.pts.length=0);IN.pitch=IN.roll=IN.yaw=0;hideMsg();
   if(ringGroup){scene.remove(ringGroup);ringGroup=null;rings=[]}
   papi.visible=false;$('result').classList.add('hidden');$('ilsw').classList.add('hidden');LAND.done=true;
@@ -3278,6 +3350,7 @@ function startMode(m){
   else if(m==='landing'){startLanding(false);$('ilsw').classList.remove('hidden');}
   else if(m==='missions'){setWind(wk);misStart();}
   else if(m==='cargo'){setWind(wk);cgStart();}
+  else if(m==='fire'){setWind(wk);fireStart();}
   else if(m==='dogfight'){setWind(wk);dfStart(false);}
   else if(m==='refuel'){setWind('calm');if(!SP.jet||SP.heli)selectPlane('f16');tkStart(0,0);TK.s=TK.L*.12;tkUpdate(0);FUEL.on=true;FUEL.f=.22;TK.t0=performance.now();
     axes();P.q.copy(TK.q).multiply(new Q().setFromAxisAngle(new V3(0,0,1),0));P.pos.copy(TK.pos).addScaledVector(TK.f,-380).add(new V3(0,-45,0));P.vel.copy(TK.f).multiplyScalar(TK.v);P.throttle=.55;P.spool=.55;P.rpm=.6;if(SP.retract)P.gear=P.gearT=0;P.onGround=false;P.airTime=10;
@@ -3343,7 +3416,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyN'&&mode!=='landing')toggleNVG();
   if(e.code==='KeyM'){if(GS.on)gsFire(105);else dfMissileKey()}
   if(e.code==='KeyT')gsToggle();
-  if(e.code==='KeyB')dfBomb();
+  if(e.code==='KeyB'&&!FIRE.on)dfBomb();
   if(e.code==='Digit1')dfSelect('m');
   if(e.code==='Digit2')dfSelect('b');
   if(e.code==='KeyO')ejectKey();
@@ -3371,7 +3444,8 @@ if(isTouch){document.body.classList.add('touch');
   const th=$('tthr');const tm=e=>{const b=th.getBoundingClientRect();P.throttle=clamp(1-(e.clientY-b.top)/b.height,0,1)};
   th.addEventListener('pointerdown',e=>{th.setPointerCapture(e.pointerId);tm(e)});th.addEventListener('pointermove',e=>{if(e.buttons||e.pressure)tm(e)});
   $('tflap').onclick=flapsDown;$('tflapu').onclick=flapsUp;$('tcam').onclick=()=>camMode=1-camMode;$('trst').onclick=retry;
-  {const tf=$('tfire');tf.addEventListener('pointerdown',e=>{e.preventDefault();touch.fire=true});for(const ev of['pointerup','pointercancel','pointerleave'])tf.addEventListener(ev,()=>touch.fire=false);$('tmsl').onclick=dfMissileKey;$('tflr').onclick=dfFlares;$('tbmb').onclick=dfBomb}
+  {const tf=$('tfire');tf.addEventListener('pointerdown',e=>{e.preventDefault();touch.fire=true});for(const ev of['pointerup','pointercancel','pointerleave'])tf.addEventListener(ev,()=>touch.fire=false);$('tmsl').onclick=dfMissileKey;$('tflr').onclick=dfFlares;$('tbmb').onclick=dfBomb;
+   const td=$('tdrop');td.addEventListener('pointerdown',e=>{e.preventDefault();touch.drop=true});for(const ev of['pointerup','pointercancel','pointerleave'])td.addEventListener(ev,()=>touch.drop=false)}
   const tb=$('tbrk');tb.addEventListener('pointerdown',()=>touch.brake=true);tb.addEventListener('pointerup',()=>touch.brake=false);tb.addEventListener('pointercancel',()=>touch.brake=false);tb.addEventListener('pointerleave',()=>touch.brake=false);tb.addEventListener('pointerdown',e=>e.preventDefault());
 }
 let gpFlapLatch=false,gpCamLatch=false,gpGearLatch=false;
@@ -3805,7 +3879,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
       else if(dtEma>1/40&&GFX.pr<=GFX.min&&sun.castShadow)sun.castShadow=false}}
   pollInput(dt);
   if(state==='play'){updateWind(now);prevPos.copy(P.pos);acc+=dt;let n=0;while(acc>=STEP&&n<8){step(STEP);acc-=STEP;n++}if(n===8)acc=0;checkRings();landCheck(dt);updateMission(dt);updateCargo(dt);updateDogfight(dt);tkUpdate(dt);}
-  updateVisuals(state==='paused'?0:dt);updateCamera(dt,now);updateCockpit(dt);updateDebris(state==='paused'?0:dt);updateEject(state==='paused'?0:dt);if(RCW.step>=0)rcTrack();updateGunship(state==='paused'?0:dt);updatePrecip(state==='paused'?0:dt);
+  updateFire(state==='paused'?0:dt);updateVisuals(state==='paused'?0:dt);updateCamera(dt,now);updateCockpit(dt);updateDebris(state==='paused'?0:dt);updateEject(state==='paused'?0:dt);if(RCW.step>=0)rcTrack();updateGunship(state==='paused'?0:dt);updatePrecip(state==='paused'?0:dt);
   if(state==='play'){hudAcc+=dt;if(hudAcc>=1/30){updateHUD(hudAcc);tkHUD();hudAcc=0}}
   if(camMode!==camSaved){camSaved=camMode;lsSet('skyward_cam',String(camMode))}
   updateAudio(dt);

@@ -108,6 +108,16 @@ Combat: Space guns · M missile · B bomb · F flares · 1 switch missile · 2 s
 - **P-40 Warhawk**: WWII shark-mouth fighter with six .50 cals and one 500 lb bomb; flies Dogfight and Strike.
 - **F-14 Tomcat**: twin-tail Navy fighter with swing wings that sweep back as you speed up; Sidewinders, AMRAAMs and GBU-12s, and it launches and traps on the carriers.
 
+## Firefighting
+Pick **Firefighting** on the mode menu. A wildfire breaks out 2–4 km away (arrow + distance in the mission box). It grows, spreads downwind and throws up smoke columns; the air is bumpy low over it. **Hold B** (or the **DROP** button on touch) to release your load; fly low and slow and lead the target, because the drop keeps your forward speed and drifts with the wind. Put every flame out to score (faster and fewer acres burned = more points); if it grows too big it escapes.
+
+How you reload depends on the aircraft:
+- **Floatplane:** scoop: gear UP, skim a lake at speed until the tank is full (about 11 s).
+- **Helicopters:** bucket: hover within ~12 m of the water.
+- **Everything else:** land on any runway and stop to reload retardant (red drops).
+
+The load is real weight, so you'll feel it lighten when you drop.
+
 ## Cargo Runs
 Pick **Cargo Runs** on the mode menu with any plane (helicopters get Heli Missions). You get a load, a destination and a pay rate; land there, stop, and hold for 4 s to unload, then the next leg starts from where you are. The cargo adds real weight (12–30% of the plane's mass), so takeoffs get longer.
 
