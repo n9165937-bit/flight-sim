@@ -688,7 +688,7 @@ airports.forEach((a,ai)=>{
   const rw=new THREE.Mesh(new THREE.PlaneGeometry(a.w,a.len),new THREE.MeshLambertMaterial({map:a.pad?padTex(a):a.dirt?dirtTex(a):runwayTex(a)}));rw.rotation.x=-Math.PI/2;rw.position.y=.18+ai*.015;rw.receiveShadow=true;if(!a.carrier)grp.add(rw);
   // edge lights (skip where another runway crosses)
   const pts=[];if(a.pad)for(let k=0;k<8;k++)pts.push([Math.cos(k/8*Math.PI*2)*(a.w/2+1),Math.sin(k/8*Math.PI*2)*(a.w/2+1)]);else for(let z=-a.len/2;z<=a.len/2;z+=a.carrier?23:60)for(const s of[-1,1]){const[wx,wz]=aptWorld(a,s*(a.w/2+1.5),z);if(airports.some(b=>b!==a&&(()=>{const[lx,lz]=aptLocal(b,wx,wz);return Math.abs(lx)<b.w/2+4&&Math.abs(lz)<b.len/2+4})()))continue;pts.push([s*(a.w/2+1.5),z])}
-  if(a.dirt){pts.length=0;const cm=lambert(0xff7a1a);for(let z=-a.len/2;z<=a.len/2;z+=a.len/6)for(const s of[-1,1]){const k=new THREE.Mesh(new THREE.ConeGeometry(.45,1.1,6),cm);k.position.set(s*(a.w/2+2),.55,z);grp.add(k)}
+  if(a.dirt){pts.length=0;const cz=[];for(let z=-a.len/2;z<=a.len/2+.1;z+=a.len/6)for(const s of[-1,1])cz.push([s*(a.w/2+2),z]);const im=new THREE.InstancedMesh(new THREE.ConeGeometry(.45,1.1,6),lambert(0xff7a1a),cz.length),o=new THREE.Object3D();cz.forEach(([x,z],i)=>{o.position.set(x,.55,z);o.updateMatrix();im.setMatrixAt(i,o.matrix)});grp.add(im)
     const ws=new THREE.Mesh(new THREE.ConeGeometry(.6,2.6,8,1,true),lambert(0xff6a1a));ws.rotation.z=Math.PI/2;ws.position.set(a.w/2+14,6,a.len*.35);grp.add(ws);const wp=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,6,5),lambert(0x777777));wp.position.set(a.w/2+15.3,3,a.len*.35);grp.add(wp)}
   const lights=new THREE.InstancedMesh(lightGeo,lightMat,pts.length);const dm=new THREE.Object3D();pts.forEach((p,i)=>{dm.position.set(p[0],.4,p[1]);dm.updateMatrix();lights.setMatrixAt(i,dm.matrix)});lights.frustumCulled=false;grp.add(lights);
   grp.updateMatrixWorld(true);for(const p of pts){const w=new V3(p[0],.9,p[1]).applyMatrix4(grp.matrixWorld);RWYLP.push(w.x,w.y,w.z)}
@@ -2460,7 +2460,7 @@ function ground(dt){
   if(onWater){ // hydrodynamic drag: slow "plowing" hump, then the floats climb onto the step and plane; the wing unloads them near flying speed
     const st=SP.stall,sp=Math.abs(v),hump=.035+.1*Math.exp(-Math.pow((sp-.45*st)/(.22*st),2)),unload=Math.max(.12,1-Math.pow(sp/(st*1.15),2));
     dec=(hump*unload+.01)*GR*dt;ldec=.25*GR*dt; // no brakes on water; little side grip, so it weathervanes
-    if(hspd>3&&Math.random()<dt*hspd*1.6)waterSpray(hspd);
+    if(hspd>3&&Math.random()<dt*hspd*.8)waterSpray(hspd);
     if(sp>.35*st&&sp<.6*st&&!P.stepMsg){P.stepMsg=1;showMsg('ON THE STEP','Floats planing — hold a little back pressure','#9fe0ff',1800)}}
   else P.stepMsg=0;
   if(SP.float&&!onWater&&P.gearT<.99){dec=.45*GR*dt}   // floats sliding on land
@@ -2785,6 +2785,7 @@ function updateMission(dt){if(!MIS.on||P.crashed)return;
   // HUD
   const tgt=S.k==='drop'?S.p:S.k==='hook'?C.pos:S.p,brg=Math.atan2(tgt.x-P.pos.x,-(tgt.z-P.pos.z)),hd=Math.atan2(_f.x,-_f.z),rel=brg-hd,dist=Math.hypot(tgt.x-P.pos.x,tgt.z-P.pos.z);
   const t=(performance.now()-MIS.t0)/1000;
+  if((MIS.hudT=(MIS.hudT||0)+dt)<.12)return;MIS.hudT=0;
   $('mission').innerHTML=`<div class="mt">MISSION ${MIS.n} · ${MIS.title.toUpperCase()}</div><div class="mo">${S.txt}</div><div class="mr"><span class="ma" style="transform:rotate(${rel}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · ${Math.round(tgt.y*3.281)} ft · ${t.toFixed(0)} s · ${MIS.score} pts</div>${info?`<div class="mi">${info}</div>`:''}`}
 function misRetarget(){const S=MIS.stages[MIS.si];if(!S)return;if(MIS.grp){for(const c of[...MIS.grp.children])if(!MIS.surv.includes(c))MIS.grp.remove(c)}misBeacon(S.p,S.r,S.k==='drop'?0xffb43c:0x3cff8a)}
 
@@ -2837,6 +2838,7 @@ function updateCargo(dt){if(!CG.on||P.crashed||!CG.dest)return;axes();const d=CG
     showMsg('DELIVERED','+$'+CG.pay+' · '+t.toFixed(0)+' s · total $'+CG.score+(CG.score>best?' · NEW BEST':' · best $'+best),'#3cff8a',5000);beep(880,.15,'triangle',.2);setTimeout(()=>beep(1320,.2,'triangle',.2),120);
     CG.from=d;P.payload=0;CG.dest=null;setTimeout(()=>{if(CG.on&&!P.crashed)cgNext()},5000);return}
   const brg=Math.atan2(d.x-P.pos.x,-(d.z-P.pos.z)),hd=Math.atan2(_f.x,-_f.z),rel=brg-hd,dist=Math.hypot(d.x-P.pos.x,d.z-P.pos.z),el=d.water?0:d.e;
+  if((CG.hudT=(CG.hudT||0)+dt)<.12)return;CG.hudT=0;
   $('mission').innerHTML=`<div class="mt">CARGO RUN ${CG.leg} · ${CG.what.toUpperCase()} · $${CG.pay}</div><div class="mo">To ${cgName(d)} — ${CG.kind}</div><div class="mr"><span class="ma" style="transform:rotate(${rel}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · ${Math.round(el*3.281)} ft elev${d.len?' · '+Math.round(d.len*3.281)+' ft long':''} · load ${Math.round((P.payload||0)*2.205)} lb · $${CG.score}</div>${info?`<div class="mi">${info}</div>`:''}`}
 
 /* ---------------- location damage: parts break off ---------------- */
@@ -2878,17 +2880,17 @@ const dfMat={tr:new THREE.LineBasicMaterial({color:0xffc04a,transparent:true,opa
 const BMAX=600,trGeo=new THREE.BufferGeometry();trGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(BMAX*6),3));trGeo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(BMAX*6),3));
 const tracers=new THREE.LineSegments(trGeo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,fog:false}));tracers.frustumCulled=false;scene.add(tracers);
 const smGeo=new THREE.SphereGeometry(1,6,4),mslGeo=new THREE.CylinderGeometry(.14,.14,3,8);mslGeo.rotateX(Math.PI/2);
-function waterSpray(hspd){axes();for(const s of[1,-1]){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xeef6fb,transparent:true,opacity:.9,depthWrite:false}));
+function waterSpray(hspd){if(parts.length>260)return;axes();for(const s of[1,-1]){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xeef6fb,transparent:true,opacity:.9,depthWrite:false}));
   m.position.copy(P.pos).addScaledVector(_r,s*1.3).add(new V3(0,-GEAR+.2,0)).addScaledVector(_f,-.5);const k=.4+Math.random()*.5;m.scale.set(k,k,k);scene.add(m);const life=.6+Math.random()*.6;
   parts.push({m,v:new V3().addScaledVector(_r,s*(2+Math.random()*3)).addScaledVector(_f,-hspd*.25).add(new V3(0,3+Math.random()*hspd*.12,0)),life,max:life,fire:true})}}
-function waterSplash(p,n=60,sc=1){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xf2f8fc,transparent:true,opacity:.95,depthWrite:false}));
+function waterSplash(p,n=60,sc=1){n=Math.min(n,Math.max(0,320-parts.length));for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xf2f8fc,transparent:true,opacity:.95,depthWrite:false}));
   m.position.set(p.x,.3,p.z);const k=(1+Math.random()*2)*sc;m.scale.set(k,k,k);scene.add(m);const life=1+Math.random()*1.4;
   parts.push({m,v:new V3((Math.random()-.5)*16*sc,(8+Math.random()*22)*sc,(Math.random()-.5)*16*sc),life,max:life,fire:true})}}
 function squawk(pos){const B=sfxBus(pos,'launch',.9);if(!B)return;for(let i=0;i<3;i++){const b={in:B.in,t:B.t+i*.22};sfxTone(b,.18,900-i*60,520,'sawtooth',.5);sfxTone(b,.16,1350-i*80,700,'square',.18)}B.done(.8)}
-function featherBurst(p,n=70){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.75?0xfff6d8:0xf5d33a,transparent:true,opacity:1,depthWrite:false}));
+function featherBurst(p,n=70){n=Math.min(n,Math.max(0,320-parts.length));for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.75?0xfff6d8:0xf5d33a,transparent:true,opacity:1,depthWrite:false}));
   m.position.copy(p);m.scale.set(.5+Math.random()*.6,.12,1.4+Math.random());scene.add(m);const life=4+Math.random()*4;
   parts.push({m,v:new V3((Math.random()-.5)*36,8+Math.random()*26,(Math.random()-.5)*36),life,max:life,feather:true})}}
-function dfBoom(p,sc=1,n=40){sfx('boom',p,sc);for(let i=0;i<n;i++){const fire=i<n*.6;const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:fire?(Math.random()<.5?0xff7a1a:0xffd23a):0x333333,transparent:true,opacity:1,depthWrite:false}));
+function dfBoom(p,sc=1,n=40){sfx('boom',p,sc);n=Math.min(n,Math.max(8,400-parts.length));for(let i=0;i<n;i++){const fire=i<n*.6;const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:fire?(Math.random()<.5?0xff7a1a:0xffd23a):0x333333,transparent:true,opacity:1,depthWrite:false}));
   m.position.copy(p);m.scale.setScalar((fire?.8+Math.random()*1.8:2+Math.random()*2.5)*sc);scene.add(m);const life=fire?.9+Math.random()*.8:2.5+Math.random()*2;
   parts.push({m,v:new V3((Math.random()-.5)*40*sc,(Math.random()-.3)*30*sc,(Math.random()-.5)*40*sc),life,max:life,fire})}}
 function dfSmoke(p,s=1.6,life=1.6,col=0xbfc4c8){if(DF.sm.length>500)return;const m=new THREE.Mesh(smGeo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.55,depthWrite:false}));m.position.copy(p);m.scale.setScalar(s);scene.add(m);DF.sm.push({m,life,max:life})}
