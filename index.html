@@ -2851,16 +2851,89 @@ function updateCargo(dt){if(!CG.on||P.crashed||!CG.dest)return;axes();const d=CG
 // Water cools and wets; it evaporates (faster on hot fire). Retardant soaks the ground and blocks the fire from spreading into it for minutes.
 // Drops work best from low and slow: high drops mist away, fast drops spread thin. 4 instanced meshes keep it to 4 draw calls.
 const FIRE={on:false,cells:[],drops:[],pat:[],n:0,score:0,t0:0,load:0,cap:0,kind:'water',cx:0,cz:0,hudT:0,refT:0,dropping:false,msgT:0,lift:0};
-const FMAX=110,FSMK=3,FPAT=60;let fFlame=null,fSmoke=null,fScorch=null,fPat=null;const _fo=new THREE.Object3D(),_fc=new THREE.Color();
-function fireMeshes(){if(fFlame)return;
-  fFlame=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,7,1,true),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.88,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),FMAX*2);
-  fSmoke=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}),FMAX*FSMK);
-  fScorch=new THREE.InstancedMesh(new THREE.CircleGeometry(1,14),new THREE.MeshLambertMaterial({color:0x1d1a17}),FMAX);
-  fPat=new THREE.InstancedMesh(new THREE.CircleGeometry(1,16),new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false}),FPAT);
-  // colour buffers must be created while count is still full size (three.js sizes them from count)
-  for(let i=0;i<FMAX*2;i++)fFlame.setColorAt(i,_fc.set(0xff7a1a));for(let i=0;i<FMAX*FSMK;i++)fSmoke.setColorAt(i,_fc.set(0x3a3632));for(let i=0;i<FPAT;i++)fPat.setColorAt(i,_fc.set(0xc8402a));
-  for(const m of[fFlame,fSmoke,fScorch,fPat]){m.frustumCulled=false;m.count=0;scene.add(m)}fFlame.renderOrder=3;fSmoke.renderOrder=2}
-// fuel: load (how much there is to burn), rate (how readily it spreads), heat (flame size)
+const FMAX=110,FSMK=6,FPAT=60;let fFlame=null,fSmoke=null,fScorch=null,fPat=null;const _fo=new THREE.Object3D(),_fc=new THREE.Color();
+// ---- fire look: procedural shader flames, soft lit smoke, ground glow, sparks, soft scorch ----
+const FGLSL_NOISE=`float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*vn(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}`;
+// billboard: flames keep "up" pointing to the sky (and squash when seen from above); smoke faces the camera
+const FGLSL_BB=`#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec4 aData;varying vec2 vUv;varying vec4 vD;varying float vFog;varying float vNear;uniform float uUp;
+void main(){vUv=uv;vD=aData;vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+ float sx=length(instanceMatrix[0].xyz),sy=length(instanceMatrix[1].xyz);vec2 up=vec2(0.,1.);float k=1.;
+ if(uUp>.5){vec3 u=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float l=length(u.xy);k=max(.4,l);if(l>.05)up=u.xy/l;}
+ vec2 rt=vec2(up.y,-up.x);c.xy+=rt*position.x*sx+up*position.y*sy*k;vFog=smoothstep(3500.,10000.,-c.z);vNear=smoothstep(6.,90.,-c.z);gl_Position=projectionMatrix*c;
+#include <logdepthbuf_vertex>
+}`;
+let fGlow=null,fEmb=null,fEmbN=0;const FEMB=260,fEmbA=[];const FU={t:{value:0}};
+function fTex(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),gr=g.createRadialGradient(64,64,8,64,64,64);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.85)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);
+  for(let i=0;i<900;i++){const a=Math.random()*6.283,r=40+Math.random()*26;g.fillStyle=`rgba(0,0,0,${Math.random()*.5})`;g.fillRect(64+Math.cos(a)*r,64+Math.sin(a)*r,3,3)}
+  g.globalCompositeOperation='destination-out';for(let i=0;i<60;i++){const a=Math.random()*6.283,r=46+Math.random()*20;g.beginPath();g.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,3+Math.random()*7,0,6.283);g.fill()}
+  return new THREE.CanvasTexture(c)}
+function fireMeshes(){if(fFlame)return;const quad=(pivotBottom)=>{const g=new THREE.PlaneGeometry(1,1);if(pivotBottom)g.translate(0,.5,0);return g};
+  const inst=(geo,n,mat)=>{geo.setAttribute('aData',new THREE.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(THREE.DynamicDrawUsage));const m=new THREE.InstancedMesh(geo,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);return m};
+  // flames: layered noise tongues, white-hot core → orange → deep red tips, flickering and licking upward
+  fFlame=inst(quad(true),FMAX*3,new THREE.ShaderMaterial({uniforms:{t:FU.t,uUp:{value:1}},vertexShader:FGLSL_BB,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+    fragmentShader:`#include <logdepthbuf_pars_fragment>
+varying vec2 vUv;varying vec4 vD;varying float vFog;uniform float t;${FGLSL_NOISE}
+    void main(){
+#include <logdepthbuf_fragment>
+float I=vD.x,sd=vD.y*37.;vec2 p=vec2((vUv.x-.5)*2.,vUv.y);
+      float n=fbm(vec2(p.x*1.4+sd,p.y*2.2-t*3.1+sd));float n2=fbm(vec2(p.x*3.1-sd,p.y*4.6-t*5.3));
+      p.x+=(n-.5)*.75*p.y;                                                   // tongues sway and lick upward
+      float tear=length(vec2(p.x*(1.25+p.y*1.9),(p.y-.22)*.95));                 // teardrop: wide base, narrow tip
+      float f=(1.-smoothstep(.15,.95,tear+(n2-.5)*.55))*(1.-smoothstep(.55+.35*n,1.,vUv.y))*smoothstep(0.,.06,vUv.y);
+      f=clamp(f*(.45+I*.75)*(1.1+n2*.7),0.,1.);
+      vec3 col=mix(vec3(.45,.03,.0),vec3(.95,.28,.02),smoothstep(.05,.35,f));col=mix(col,vec3(1.,.62,.12),smoothstep(.35,.7,f));col=mix(col,vec3(1.,.9,.6),smoothstep(.82,1.,f));
+      float a=smoothstep(.04,.45,f)*(1.-vFog);gl_FragColor=vec4(col*a*.8,a);}`}));
+  // smoke: soft billowing puffs, dark at the fire, lit orange from below, thinning and lightening as they rise; white for steam
+  fSmoke=inst(quad(false),FMAX*FSMK,new THREE.ShaderMaterial({uniforms:{t:FU.t,uUp:{value:0}},vertexShader:FGLSL_BB,transparent:true,depthWrite:false,
+    fragmentShader:`#include <logdepthbuf_pars_fragment>
+varying vec2 vUv;varying vec4 vD;varying float vFog;varying float vNear;uniform float t;${FGLSL_NOISE}
+    void main(){
+#include <logdepthbuf_fragment>
+float A=vD.x*vNear,dk=vD.y,sd=vD.z*31.,age=vD.w;vec2 p=vUv-.5;float d=length(p)*2.;
+      float n=fbm(p*3.2+vec2(sd,sd*.7)+vec2(t*.05,-t*.11));float a=(1.-smoothstep(.25,1.,d+(n-.5)*.75))*A;
+      a*=smoothstep(0.,.12,age)*(1.-smoothstep(.55,1.,age));if(a<.004)discard;
+      vec3 base=mix(vec3(.78,.77,.75),vec3(.09,.085,.08),dk);base=mix(base,vec3(.62,.6,.58),age*.6*dk);
+      vec3 col=base*(.72+.5*vUv.y+.25*(n-.5));col+=vec3(1.,.38,.08)*(1.-age)*(1.-age)*(1.-vUv.y)*.85*dk;
+      gl_FragColor=vec4(mix(col,vec3(.75,.8,.86),vFog*.8),a*(1.-vFog*.6));}`}));
+  // glow on the ground under the flames
+  fGlow=inst(new THREE.PlaneGeometry(1,1),FMAX,new THREE.ShaderMaterial({uniforms:{t:FU.t},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,
+    vertexShader:`#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec4 aData;varying vec2 vUv;varying vec4 vD;void main(){vUv=uv;vD=aData;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+#include <logdepthbuf_vertex>
+}`,
+    fragmentShader:`#include <logdepthbuf_pars_fragment>
+varying vec2 vUv;varying vec4 vD;uniform float t;void main(){
+#include <logdepthbuf_fragment>
+float d=length(vUv-.5)*2.;float fl=.8+.2*sin(t*11.+vD.y*40.)*sin(t*7.3+vD.y*13.);
+      float a=pow(max(0.,1.-d),2.2)*vD.x*fl*1.3;gl_FragColor=vec4(vec3(1.,.42,.1)*a*.9,a);}`}));
+  // scorch and drop patches: soft ragged edges
+  const st=fTex();
+  fScorch=new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2),new THREE.MeshLambertMaterial({color:0x1b1714,alphaMap:st,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),FMAX);
+  fPat=new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2),new THREE.MeshLambertMaterial({color:0xffffff,alphaMap:st,transparent:true,opacity:.7,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),FPAT);
+  for(let i=0;i<FPAT;i++)fPat.setColorAt(i,_fc.set(0xc8402a)); // colour buffer must be made while count is full size
+  // sparks / embers drifting up out of the fire
+  const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(FEMB*3),3).setUsage(THREE.DynamicDrawUsage));eg.setAttribute('aL',new THREE.BufferAttribute(new Float32Array(FEMB),1).setUsage(THREE.DynamicDrawUsage));
+  fEmb=new THREE.Points(eg,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute float aL;varying float vL;void main(){vL=aL;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=clamp(900./-mv.z,1.5,9.)*(.5+aL*.7);gl_Position=projectionMatrix*mv;
+#include <logdepthbuf_vertex>
+}`,
+    fragmentShader:`#include <logdepthbuf_pars_fragment>
+varying float vL;void main(){
+#include <logdepthbuf_fragment>
+float d=length(gl_PointCoord-.5)*2.;float a=(1.-d)*(1.-d)*vL;if(a<.01)discard;gl_FragColor=vec4(mix(vec3(1.,.25,.02),vec3(1.,.85,.4),vL)*a*1.6,a);}`}));
+  for(let i=0;i<FEMB;i++)fEmbA.push({p:new V3(),v:new V3(),l:0,m:1});
+  for(const m of[fFlame,fSmoke,fScorch,fPat,fGlow]){m.frustumCulled=false;m.count=0;scene.add(m)}fEmb.frustumCulled=false;scene.add(fEmb);
+  fScorch.renderOrder=1;fPat.renderOrder=1;fGlow.renderOrder=2;fSmoke.renderOrder=3;fFlame.renderOrder=4;fEmb.renderOrder=5}
+const _fq=new THREE.Quaternion(),_fn=new V3(),_fup=new V3(0,1,0);
+function fGroundQ(c){if(!c.gq){const d=6;_fn.set(groundAt(c.x-d,c.z)-groundAt(c.x+d,c.z),2*d,groundAt(c.x,c.z-d)-groundAt(c.x,c.z+d)).normalize();c.gq=new THREE.Quaternion().setFromUnitVectors(_fup,_fn).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1,0,0),-Math.PI/2))}return c.gq}
 function fuelAt(x,z){const h=groundAt(x,z);if(h<.6)return null;const sl=slopeAt(x,z);
   if(MAP==='alpine'&&h>950)return null;if(sl>.75)return null;
   if(MAP==='city'&&cityHit(x,z,h,h+30))return{name:'buildings',load:1.4,rate:.45,heat:1.1};
@@ -2871,7 +2944,7 @@ function fuelAt(x,z){const h=groundAt(x,z);if(h<.6)return null;const sl=slopeAt(
   return t?{name:'brush',load:1.0,rate:1.1,heat:1.0}:{name:'grass',load:.7,rate:1.5,heat:.75}}
 function fireCap(){return Math.round(SP.heli?SP.mass*.35:SP.float?SP.mass*.5:SP.mass>40000?SP.mass*.22:SP.jet?SP.mass*.25:SP.mass*.4)}
 function fireRefillKind(){return SP.heli?'bucket':SP.float?'scoop':'base'}
-function fireClear(){FIRE.on=false;FIRE.cells=[];FIRE.drops=[];FIRE.pat=[];if(fFlame){fFlame.count=fSmoke.count=fScorch.count=fPat.count=0}P.payload=0;touch.drop=false;$('tdrop')&&$('tdrop').classList.add('hidden');$('mission').classList.add('hidden')}
+function fireClear(){FIRE.on=false;FIRE.cells=[];FIRE.drops=[];FIRE.pat=[];if(fFlame){fFlame.count=fSmoke.count=fScorch.count=fPat.count=fGlow.count=0;for(const e of fEmbA)e.l=0}P.payload=0;touch.drop=false;$('tdrop')&&$('tdrop').classList.add('hidden');$('mission').classList.add('hidden')}
 function fireSpot(){for(let k=0;k<3000;k++){const a=Math.random()*Math.PI*2,d=1800+Math.random()*2200,x=P.pos.x+Math.cos(a)*d,z=P.pos.z+Math.sin(a)*d;
     if(Math.abs(x)>4300||Math.abs(z)>4300)continue;const g=groundAt(x,z);if(g<4||nearAirport(x,z,250))continue;if(CITY.obsOn&&cityHit(x,z,g,g+40))continue;
     const f=fuelAt(x,z);if(!f||f.name==='sparse brush')continue;let ok=0;for(let i=0;i<8;i++){const q=i/8*Math.PI*2;if(fuelAt(x+Math.cos(q)*90,z+Math.sin(q)*90))ok++}if(ok>=6)return[x,z]}
@@ -2948,19 +3021,30 @@ function updateFire(dt){if(!FIRE.on)return;const now=performance.now()/1000;
       const brg=Math.atan2(hx-P.pos.x,-(hz-P.pos.z)),hd=Math.atan2(_f.x,-_f.z),pct=FIRE.cells.length?Math.round((1-burning/FIRE.cells.length)*100):0,lf=Math.round(FIRE.load/FIRE.cap*100);
       const fuels={};for(const c of FIRE.cells)if(!c.out)fuels[c.f.name]=(fuels[c.f.name]||0)+1;const fl=Object.keys(fuels).sort((a,b)=>fuels[b]-fuels[a])[0]||'—';
       $('mission').innerHTML=`<div class="mt">WILDFIRE ${FIRE.n} · ${burning} burning (${fl}) · ${pct}% out · ${FIRE.score} pts</div><div class="mo">${FIRE.load<1?(FIRE.kind==='scoop'?'Empty — skim a lake at speed, gear UP':FIRE.kind==='bucket'?'Empty — hover low over water':'Empty — land on a runway and stop'):'Hold <b>B</b> to drop'+(isTouch?' (DROP)':'')+(FIRE.kind==='base'?' — lay retardant ahead of the fire (downwind) to stop it':' — hit the hottest flames, 30–60 m up, slow')}</div><div class="mr"><span class="ma" style="transform:rotate(${brg-hd}rad)">▲</span> ${dist<1000?Math.round(dist)+' m':(dist/1000).toFixed(1)+' km'} · wind ${WIND.kt} kt from ${String(WIND.dir).padStart(3,'0')}° · ${FIRE.kind==='base'?'retardant':'water'} <span style="display:inline-block;width:64px;height:8px;background:#234;vertical-align:middle;border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${lf}%;background:${FIRE.kind==='base'?'#e0503a':'#5fc0ff'}"></span></span> ${lf}%</div>${info?`<div class="mi">${info}</div>`:''}`}}
-  // visuals: flame size/colour from heat, steam where it's wet, scorch where it has burned, red/dark patches where it was dropped
-  let fi=0,si=0,ci=0,pi=0;
-  for(const c of FIRE.cells){if(ci<FMAX&&(c.out||c.I>.15)){_fo.position.set(c.x,c.y+.25,c.z);_fo.rotation.set(-Math.PI/2,0,c.ph);const k=c.r*(c.out?1.15:.85);_fo.scale.set(k,k,1);_fo.updateMatrix();fScorch.setMatrixAt(ci++,_fo.matrix)}
-    if(!c.out&&c.I>0){const H=c.f.heat;for(let j=0;j<2&&fi<FMAX*2;j++){const fl=.75+.25*Math.sin(now*(9+j*4)+c.ph*3),h=(6+c.I*22*H)*fl*(j?0.6:1),w=c.r*.6*(.55+c.I*.45)*(j?0.7:1);
-        _fo.position.set(c.x+(j?Math.sin(c.ph)*4:0)+WIND.base.x*.25,c.y+h/2,c.z+(j?Math.cos(c.ph)*4:0)+WIND.base.z*.25);_fo.rotation.set(WIND.base.z*.012,now*.5+c.ph,-WIND.base.x*.012);_fo.scale.set(w,h,w);_fo.updateMatrix();
-        fFlame.setMatrixAt(fi,_fo.matrix);fFlame.setColorAt(fi,_fc.setHSL(.03+.07*c.I*(j?1.2:1),1,.45+.1*c.I));fi++}}
-    const steam=c.wet>.02,sm=c.out?(steam?.4:0):Math.max(c.I,steam?.5:0);
-    if(sm>.05)for(let j=0;j<FSMK&&si<FMAX*FSMK;j++){const t=((now*.12+j/FSMK+c.ph)%1),sz=(4+t*28)*(.5+sm*.6)*(c.f.heat);
-      _fo.position.set(c.x+WIND.base.x*t*14,c.y+14+c.I*16+t*110,c.z+WIND.base.z*t*14);_fo.rotation.set(0,0,0);_fo.scale.set(sz,sz,sz);_fo.updateMatrix();fSmoke.setMatrixAt(si,_fo.matrix);
-      fSmoke.setColorAt(si,_fc.set(steam&&c.I<.5?0xd8dde0:c.f.name==='forest'?0x2a2724:0x4a4642));si++}}
-  for(const q of FIRE.pat){if(pi>=FPAT)break;_fo.position.set(q.x,q.y+.35+pi*.002,q.z);_fo.rotation.set(-Math.PI/2,0,0);_fo.scale.set(q.r,q.r,1);_fo.updateMatrix();fPat.setMatrixAt(pi,_fo.matrix);
+  // visuals
+  if(!fFlame)return;FU.t.value=now;let fi=0,si=0,ci=0,pi=0,gi=0;const fD=fFlame.geometry.attributes.aData.array,sD=fSmoke.geometry.attributes.aData.array,gD=fGlow.geometry.attributes.aData.array,Wb=WIND.base;
+  for(const c of FIRE.cells){
+    if(ci<FMAX&&(c.out||c.I>.12)){_fo.position.set(c.x,c.y+.5,c.z);_fo.quaternion.copy(fGroundQ(c));_fo.rotateZ(c.ph);const k=c.r*(c.out?1.05:.6+c.I*.4);_fo.scale.set(k,k,1);_fo.updateMatrix();fScorch.setMatrixAt(ci++,_fo.matrix)}
+    if(!c.out&&c.I>0){const H=c.f.heat,I=c.I;
+      if(gi<FMAX){_fo.position.set(c.x,c.y+.3,c.z);_fo.quaternion.copy(fGroundQ(c));const k=c.r*(1.3+I*.9);_fo.scale.set(k,k,1);_fo.updateMatrix();fGlow.setMatrixAt(gi,_fo.matrix);gD[gi*4]=Math.min(1,I*1.1);gD[gi*4+1]=c.ph;gi++}
+      for(let j=0;j<3&&fi<FMAX*3;j++){const sd=c.ph*1.7+j*2.3,ox=Math.sin(sd)*c.r*.35*(j?1:0),oz=Math.cos(sd)*c.r*.35*(j?1:0),h=(7+I*26*H)*(j?.55+.15*Math.sin(now*2+sd):1),w=c.r*(.75+I*.55)*(j?.6:1);
+        _fo.position.set(c.x+ox,c.y-.5,c.z+oz);_fo.quaternion.identity();_fo.scale.set(w,h,1);_fo.updateMatrix();
+        // lean the flame downwind
+        _fo.matrix.elements[4]+=Wb.x*.035*h;_fo.matrix.elements[6]+=Wb.z*.035*h;
+        fFlame.setMatrixAt(fi,_fo.matrix);fD[fi*4]=I;fD[fi*4+1]=(c.ph*7+j*.37)%1;fD[fi*4+2]=H;fi++}}
+    const steam=c.wet>.02,sm=c.out?(steam?.45:0):Math.max(c.I,steam?.5:0);
+    if(sm>.05)for(let j=0;j<FSMK&&si<FMAX*FSMK;j++){const t=((now*.06+j/FSMK+c.ph)%1),dk=steam&&c.I<.45?.05:(c.f.name==='forest'?.95:.75),sz=(16+t*75)*(.55+sm*.45)*c.f.heat;
+      _fo.position.set(c.x+Wb.x*t*22+Math.sin(c.ph+t*3)*6,c.y+16+c.I*18+t*210,c.z+Wb.z*t*22+Math.cos(c.ph+t*2)*6);_fo.quaternion.identity();_fo.scale.set(sz,sz,1);_fo.updateMatrix();fSmoke.setMatrixAt(si,_fo.matrix);
+      sD[si*4]=.6*Math.min(1,sm*1.2);sD[si*4+1]=dk;sD[si*4+2]=(c.ph*3+j*.21)%1;sD[si*4+3]=t;si++}
+    // sparks
+    if(!c.out&&c.I>.45&&Math.random()<dt*c.I*c.f.heat*5){const e=fEmbA[fEmbN=(fEmbN+1)%FEMB];e.p.set(c.x+(Math.random()-.5)*c.r,c.y+2+Math.random()*8,c.z+(Math.random()-.5)*c.r);e.v.set((Math.random()-.5)*4,6+Math.random()*12,(Math.random()-.5)*4);e.m=1.5+Math.random()*2.5;e.l=e.m}}
+  for(const q of FIRE.pat){if(pi>=FPAT)break;if(!q.gq)fGroundQ(q);_fo.position.set(q.x,q.y+.2,q.z);_fo.quaternion.copy(q.gq);_fo.scale.set(q.r*1.1,q.r*1.1,1);_fo.updateMatrix();fPat.setMatrixAt(pi,_fo.matrix);
     fPat.setColorAt(pi,_fc.set(q.ret?0xc8402a:0x3d3a30).lerp(_fc2.set(0x6b8a52),1-Math.min(1,q.amt)));pi++}
-  if(fFlame){fFlame.count=fi;fScorch.count=ci;fSmoke.count=si;fPat.count=pi;for(const m of[fFlame,fScorch,fSmoke,fPat]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}}
+  {const P3=fEmb.geometry.attributes.position.array,L=fEmb.geometry.attributes.aL.array;for(let i=0;i<FEMB;i++){const e=fEmbA[i];if(e.l>0){e.l-=dt;e.v.x+=(Wb.x-e.v.x)*dt*.6+(Math.random()-.5)*dt*14;e.v.z+=(Wb.z-e.v.z)*dt*.6+(Math.random()-.5)*dt*14;e.v.y-=dt*1.5;e.p.addScaledVector(e.v,dt)}
+    P3[i*3]=e.p.x;P3[i*3+1]=e.l>0?e.p.y:-9999;P3[i*3+2]=e.p.z;L[i]=Math.max(0,e.l/e.m)}fEmb.geometry.attributes.position.needsUpdate=fEmb.geometry.attributes.aL.needsUpdate=true}
+  fFlame.count=fi;fScorch.count=ci;fSmoke.count=si;fPat.count=pi;fGlow.count=gi;
+  for(const m of[fFlame,fScorch,fSmoke,fPat,fGlow])m.instanceMatrix.needsUpdate=true;fPat.instanceColor&&(fPat.instanceColor.needsUpdate=true);
+  for(const m of[fFlame,fSmoke,fGlow])m.geometry.attributes.aData.needsUpdate=true}
 const _fc2=new THREE.Color();
 
 /* ---------------- location damage: parts break off ---------------- */
